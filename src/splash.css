@@ -1,0 +1,62 @@
+  /* ---------- SPLASH ---------- */
+  .splash{position:absolute;inset:0;z-index:100;background:#050404;overflow:hidden;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;cursor:pointer}
+  .splash.shake{animation:shake .45s cubic-bezier(.36,.07,.19,.97)}
+  @keyframes shake{10%,90%{transform:translate(-2px,1px)}20%,80%{transform:translate(5px,-3px) rotate(.6deg)}
+    30%,50%,70%{transform:translate(-9px,4px) rotate(-1deg)}40%,60%{transform:translate(9px,-5px) rotate(1deg)}}
+  .splash .rays{position:absolute;left:50%;top:42%;width:1400px;height:1400px;margin:-700px 0 0 -700px;opacity:0;
+    background:repeating-conic-gradient(rgba(215,38,30,.22) 0 6deg,transparent 6deg 18deg);
+    animation:spin 14s linear infinite,raysIn .6s .95s forwards;mask:radial-gradient(circle,#000 0,transparent 60%);-webkit-mask:radial-gradient(circle,#000 0,transparent 60%)}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes raysIn{to{opacity:1}}
+  .splash .spot{position:absolute;inset:0;background:radial-gradient(ellipse 60% 45% at 50% 42%,rgba(255,236,200,.28),transparent 70%);
+    opacity:0;animation:flicker 1.1s .15s forwards, breathe 3s 1.3s ease-in-out infinite}
+  @keyframes flicker{0%{opacity:0}8%{opacity:1}12%{opacity:.1}20%{opacity:.9}24%{opacity:0}40%{opacity:0}46%{opacity:1}52%{opacity:.3}60%,100%{opacity:1}}
+  @keyframes breathe{50%{opacity:.7}}
+  .splash .cone{position:absolute;left:50%;top:-10%;width:340px;height:70%;transform:translateX(-50%);
+    background:linear-gradient(rgba(255,240,210,.22),transparent);clip-path:polygon(42% 0,58% 0,100% 100%,0 100%);
+    opacity:0;animation:flicker 1.1s .15s forwards}
+  .splash .ropes{position:absolute;left:-10%;right:-10%;bottom:16%;height:70px;opacity:0;animation:ropesIn .7s 1.5s forwards}
+  .splash .ropes i{display:block;height:5px;margin-bottom:18px;border-radius:3px;background:linear-gradient(90deg,transparent,var(--red) 20%,#ff5a4a 50%,var(--red) 80%,transparent);
+    box-shadow:0 0 12px rgba(215,38,30,.7)}
+  @keyframes ropesIn{from{opacity:0;transform:scaleX(.2)}to{opacity:.55;transform:scaleX(1)}}
+  .splash .title{position:relative;font-family:var(--display);text-align:center;line-height:.8;letter-spacing:3px;z-index:3}
+  .splash .w{display:block;font-size:118px;color:var(--paper);opacity:0;text-shadow:5px 5px 0 var(--red-dark),0 0 40px rgba(215,38,30,.6)}
+  .splash .w1{animation:slamIn .42s .9s cubic-bezier(.2,1.7,.4,1) forwards}
+  .splash .w2{color:var(--red);text-shadow:5px 5px 0 #000,0 0 50px rgba(255,60,40,.8);animation:slamIn2 .42s 1.3s cubic-bezier(.2,1.7,.4,1) forwards}
+  @keyframes slamIn{0%{opacity:0;transform:scale(5) rotate(-12deg);filter:blur(8px)}70%{opacity:1;filter:blur(0)}100%{opacity:1;transform:scale(1) rotate(-3deg)}}
+  @keyframes slamIn2{0%{opacity:0;transform:scale(5) rotate(14deg);filter:blur(8px)}70%{opacity:1;filter:blur(0)}100%{opacity:1;transform:scale(1) rotate(2deg)}}
+  .splash .type{position:relative;z-index:3;margin-top:26px;min-height:64px;max-width:320px;text-align:center;
+    font-family:"Courier New",ui-monospace,monospace;font-size:23px;font-weight:800;color:#fff;letter-spacing:.3px;line-height:1.3;
+    padding:10px 16px;border-radius:12px;background:rgba(0,0,0,.72);box-shadow:0 0 0 1px rgba(255,255,255,.08),0 8px 24px rgba(0,0,0,.6);
+    text-shadow:0 0 12px rgba(255,255,255,.25)}
+  .splash .type .cur{display:inline-block;width:11px;height:20px;background:var(--red);vertical-align:-3px;margin-left:2px;
+    animation:blink .7s steps(1) infinite;box-shadow:0 0 10px var(--red)}
+  @keyframes blink{50%{opacity:0}}
+  .splash .enter{position:relative;z-index:3;margin-top:34px;font-family:var(--display);font-size:28px;letter-spacing:4px;
+    color:#fff;background:var(--red);padding:12px 30px 8px;box-shadow:5px 5px 0 #000;opacity:0;transform:translateY(20px);transition:.4s}
+  .splash .enter.on{opacity:1;transform:none;animation:pulse 1.2s ease-in-out infinite}
+  @keyframes pulse{50%{box-shadow:5px 5px 0 #000,0 0 30px 6px rgba(215,38,30,.7);transform:scale(1.05)}}
+  .splash .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:5}
+  .splash .flash.go{animation:flash .35s ease-out}
+  @keyframes flash{0%{opacity:.95}100%{opacity:0}}
+  .splash .ring{position:absolute;left:50%;top:42%;width:40px;height:40px;margin:-20px;border:6px solid var(--gold);border-radius:50%;
+    pointer-events:none;z-index:4;animation:ringOut .6s ease-out forwards}
+  @keyframes ringOut{from{transform:scale(.2);opacity:1}to{transform:scale(14);opacity:0;border-width:1px}}
+  .spark{position:absolute;left:50%;top:42%;width:4px;height:16px;border-radius:2px;z-index:4;pointer-events:none;
+    background:linear-gradient(#fff,var(--gold) 40%,var(--red));box-shadow:0 0 8px var(--gold);
+    animation:spark var(--d) cubic-bezier(.1,.8,.3,1) forwards}
+  @keyframes spark{from{transform:translate(0,0) rotate(var(--r)) scaleY(1.6);opacity:1}
+    to{transform:translate(var(--x),var(--y)) rotate(var(--r)) scaleY(.3);opacity:0}}
+  .ember{position:absolute;bottom:-10px;width:4px;height:4px;border-radius:50%;background:var(--gold);box-shadow:0 0 6px var(--red);
+    z-index:2;pointer-events:none;animation:rise var(--d) linear infinite;opacity:0}
+  @keyframes rise{0%{transform:translate(0,0);opacity:0}10%{opacity:1}100%{transform:translate(var(--x),-900px);opacity:0}}
+  .splash .glove{position:absolute;font-size:64px;z-index:3;top:51%;filter:drop-shadow(4px 4px 0 #000)}
+  .splash .glove.l{left:-120px;animation:jabL .5s 1.75s cubic-bezier(.3,1.5,.5,1) forwards}
+  .splash .glove.r{right:-120px;transform:scaleX(-1);animation:jabR .5s 1.75s cubic-bezier(.3,1.5,.5,1) forwards}
+  @keyframes jabL{0%{left:-120px}55%{left:4px}100%{left:-34px;opacity:.85}}
+  @keyframes jabR{0%{right:-120px}55%{right:4px}100%{right:-34px;opacity:.85}}
+  .splash.out{animation:punchOut .55s cubic-bezier(.6,0,.9,.4) forwards;pointer-events:none}
+  @keyframes punchOut{0%{transform:scale(1)}25%{transform:scale(.94)}100%{transform:scale(3.5);opacity:0;filter:blur(6px)}}
+  .splash .club-meta{position:absolute;bottom:48px;z-index:3;font-size:11.5px;font-weight:800;letter-spacing:2.5px;color:var(--gold);text-align:center}
+  .splash .skip{position:absolute;bottom:22px;font-size:11px;color:#6d655c;z-index:3;letter-spacing:2px}

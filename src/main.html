@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FightClub — Tinder for folk der gerne vil slås</title>
+<style>
+  :root{
+    --ink:#121010; --ink2:#1d1a19; --paper:#f3ead8; --paper-dim:#cfc4ae;
+    --red:#d7261e; --red-dark:#9e1812; --gold:#e8b23a; --green:#3fae6a;
+    --display:"Bebas Neue","Impact","Haettenschweiler","Arial Narrow Bold",sans-serif;
+    --body:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  [hidden]{display:none!important}
+  html,body{height:100%}
+  body{font-family:var(--body);background:#0a0909;color:var(--paper);display:grid;place-items:center;
+    background-image:radial-gradient(circle at 50% 20%,#2a1614 0,#0a0909 60%);}
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+  input{font:inherit;color:inherit}
+  .phone{position:relative;width:390px;height:min(844px,100vh);background:var(--ink);overflow:hidden;overflow:clip;
+    border-radius:44px;border:10px solid #000;box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 0 2px #2a2a2a;
+    display:flex;flex-direction:column}
+  @media (max-width:500px){.phone{width:100vw;height:100dvh;border:0;border-radius:0}}
+  .phone::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.06;z-index:50;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");}
+
+  header{display:flex;align-items:center;justify-content:space-between;padding:16px 20px 8px}
+  .logo{white-space:nowrap;font-family:var(--display);font-size:32px;letter-spacing:2px;line-height:1;color:var(--paper)}
+  .logo b{color:var(--red);font-weight:inherit}
+  main{flex:1;position:relative;min-height:0}
+  .view{position:absolute;inset:0;display:none;flex-direction:column}
+  .view.on{display:flex}
+
+  /* ---------- buttons ---------- */
+  .cta{background:var(--red);color:#fff;font-weight:800;padding:15px;border-radius:14px;font-size:16px;box-shadow:0 4px 0 var(--red-dark);width:100%}
+  .cta:disabled{opacity:.35;box-shadow:none;cursor:default}
+  .ghost{border:2px solid rgba(243,234,216,.35);padding:12px;border-radius:14px;font-weight:700;font-size:14px;width:100%}
+  .linkish{font-size:13px;color:var(--paper-dim);text-decoration:underline;padding:6px}
+
+  /* ---------- onboarding ---------- */
+  .ob{position:absolute;inset:0;z-index:30;background:var(--ink);display:flex;flex-direction:column;padding:22px 22px 26px}
+  .ob-top{display:flex;align-items:center;gap:12px;margin-bottom:26px}
+  .ob-back{width:36px;height:36px;border-radius:50%;background:var(--ink2);display:grid;place-items:center;font-size:18px}
+  .ob-prog{flex:1;display:flex;gap:6px}
+  .ob-prog i{flex:1;height:4px;border-radius:2px;background:#332d2b}
+  .ob-prog i.on{background:var(--red)}
+  .step{display:none;flex:1;flex-direction:column;min-height:0}
+  .step.on{display:flex;animation:stepIn .35s ease}
+  @keyframes stepIn{from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:none}}
+  .step h1{font-family:var(--display);font-size:54px;line-height:.88;letter-spacing:1px}
+  .step h1 span,.lh span{color:var(--red)}
+  .lh{font-family:var(--display);font-size:54px;line-height:.88;letter-spacing:1px}
+  .step p.sub{color:var(--paper-dim);font-size:14px;margin-top:10px;line-height:1.4}
+  .step .grow{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center}
+  .big-input{width:100%;background:none;border:0;border-bottom:3px solid #3a3331;font-family:var(--display);font-size:44px;letter-spacing:1px;padding:6px 0;outline:none;color:var(--paper)}
+  .big-input:focus{border-color:var(--red)}
+  .big-input::placeholder{color:#5a514c}
+  .opt{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:18px;border-radius:16px;background:var(--ink2);border:2px solid #2d2725;font-size:18px;font-weight:800;margin-bottom:12px;transition:.15s}
+  .opt .e{font-size:26px}
+  .opt.sel{border-color:var(--red);background:#2a1513}
+  /* camera */
+  /* the viewfinder is a live boxer poster: portrait 3:4, crimson duotone, scanlines */
+  .cam{position:relative;width:240px;aspect-ratio:3/4;margin:0 auto;border-radius:18px;overflow:hidden;background:#120606;box-shadow:0 10px 30px rgba(0,0,0,.6),0 0 0 3px var(--red)}
+  .cam video,.cam img{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);filter:url(#fx-crimson) contrast(1.05)}
+  .cam img{transform:none}
+  .cam::after{content:"";position:absolute;inset:0;pointer-events:none;
+    background:repeating-linear-gradient(-35deg,rgba(0,0,0,.28) 0 2px,transparent 2px 5px),radial-gradient(ellipse at 50% 45%,transparent 50%,rgba(0,0,0,.65))}
+  .cam .frame-tip{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:11px;letter-spacing:2px;font-weight:800;color:rgba(255,255,255,.75);z-index:2}
+  .cam .hint{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:30px;font-size:13px;color:var(--paper-dim)}
+  .shutter{width:76px;height:76px;border-radius:50%;border:5px solid var(--paper);background:var(--red);margin:22px auto 8px;display:block;box-shadow:0 0 0 4px var(--ink),0 0 0 6px #444}
+  .shutter:active{transform:scale(.92)}
+  .cam-row{display:flex;justify-content:center;gap:16px}
+  /* weight */
+  .kg{font-family:var(--display);font-size:120px;line-height:.85;text-align:center}
+  .kg small{font-size:40px;color:var(--paper-dim)}
+  .wc-name{text-align:center;font-family:var(--display);font-size:30px;color:var(--red);letter-spacing:1px;margin-top:6px}
+  .wc-range{text-align:center;color:var(--paper-dim);font-size:13px}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--red) var(--p,40%),#332d2b var(--p,40%));margin:34px 0 10px;outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;border-radius:50%;background:var(--paper);border:5px solid var(--red);box-shadow:0 3px 10px rgba(0,0,0,.6)}
+  input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:var(--paper);border:5px solid var(--red)}
+  /* aka */
+  .preview{position:relative;width:230px;aspect-ratio:3/4;margin-left:auto!important;margin-right:auto!important;border-radius:18px;overflow:hidden;margin:16px 0 14px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+  .poster .sig .aka-lbl{font-family:var(--display);font-size:.55em;letter-spacing:3px;vertical-align:.25em;opacity:.9}
+  .preview .poster .sig .cur,.typing-cur{display:inline-block;width:3px;height:.9em;background:#fff;margin-left:3px;vertical-align:-2px;animation:blink .7s steps(1) infinite;box-shadow:0 0 8px #fff}
+  .sugg{font-size:13px;color:var(--paper-dim);margin-top:10px}
+  .sugg button{color:var(--gold);font-weight:800;text-decoration:underline}
+
+  /* ---------- swipe ---------- */
+  .deck{position:relative;flex:1;margin:4px 14px 0}
+  .card{position:absolute;inset:0;border-radius:18px;overflow:hidden;background:var(--ink2);touch-action:none;user-select:none;
+    box-shadow:0 10px 30px rgba(0,0,0,.5);will-change:transform;cursor:grab}
+  .card.behind{transform:scale(.95) translateY(12px);filter:brightness(.6);pointer-events:none}
+  .card .shade{position:absolute;inset:0;background:linear-gradient(180deg,transparent 50%,rgba(0,0,0,.9) 100%)}
+  .wc-band{position:absolute;top:14px;left:14px;z-index:2;background:var(--red);color:#fff;font-family:var(--display);
+    font-size:20px;letter-spacing:1px;padding:5px 10px 2px;transform:rotate(-2deg);box-shadow:3px 3px 0 #000}
+  .wc-band small{font-family:var(--body);font-size:11px;letter-spacing:0;opacity:.85;margin-left:4px;font-weight:600}
+  .card .info{position:absolute;left:0;right:0;bottom:0;padding:16px 20px 22px}
+  .card .name{font-family:var(--display);font-size:60px;line-height:.85;letter-spacing:1px}
+  .card .aka{font-family:var(--display);letter-spacing:1px;font-size:24px;color:var(--gold);margin-top:4px}
+  .stamp{position:absolute;top:60px;z-index:3;font-family:var(--display);font-size:56px;letter-spacing:3px;padding:2px 14px 0;border:6px solid;border-radius:10px;opacity:0;pointer-events:none}
+  .stamp.fight{left:22px;color:var(--green);border-color:var(--green);transform:rotate(-14deg)}
+  .stamp.duck{right:22px;color:var(--red);border-color:var(--red);transform:rotate(14deg)}
+  .actions{display:flex;justify-content:center;align-items:center;gap:26px;padding:16px 0 14px}
+  .btn-round{width:68px;height:68px;border-radius:50%;display:grid;place-items:center;background:var(--ink2);border:2px solid #333;box-shadow:0 6px 16px rgba(0,0,0,.5);transition:transform .12s}
+  .btn-round:active{transform:scale(.9)}
+  .btn-round.duck{color:var(--red);border-color:var(--red)}
+  .btn-round.fight{width:82px;height:82px;background:var(--red);border-color:var(--red);color:#fff}
+  .btn-round svg{width:30px;height:30px}
+  .btn-round.fight svg{width:40px;height:40px}
+  .empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;gap:14px}
+  .empty h2{font-family:var(--display);font-size:42px;line-height:.95}
+  .empty p{color:var(--paper-dim);font-size:14px;line-height:1.45}
+
+  /* ---------- fights ---------- */
+  .list-head{padding:2px 20px 8px}
+  .list-head h1{font-family:var(--display);font-size:44px;line-height:.9}
+  .filters{display:flex;gap:8px;margin-top:12px}
+  .filters button{padding:8px 14px;border-radius:999px;font-size:13px;font-weight:800;background:var(--ink2);border:1px solid #332d2b;color:var(--paper-dim)}
+  .filters button.on{background:var(--paper);color:var(--ink);border-color:var(--paper)}
+  .filters button b{opacity:.55;margin-left:4px;font-weight:800}
+  .list{flex:1;overflow:auto;padding:8px 16px 24px;display:flex;flex-direction:column;gap:22px;scroll-snap-type:y proximity}
+  .nothing{color:var(--paper-dim);font-size:14px;text-align:center;padding:40px 16px;line-height:1.5}
+  .bout{scroll-snap-align:start}
+  /* the fight poster (Fury v Whyte style) */
+  .fp{position:relative;height:560px;border-radius:14px;overflow:hidden;box-shadow:0 14px 34px rgba(0,0,0,.6);
+    background:radial-gradient(ellipse 90% 40% at 50% 0%,rgba(255,255,255,.35),transparent 70%),linear-gradient(#8f8782 0%,#5a4a46 38%,#3b1a16 70%,#1c0907 100%)}
+  .fp .crowd{position:absolute;left:0;right:0;top:0;height:42%;opacity:.25;
+    background:repeating-linear-gradient(90deg,rgba(255,255,255,.5) 0 2px,transparent 2px 14px),repeating-linear-gradient(0deg,rgba(0,0,0,.6) 0 2px,transparent 2px 10px)}
+  .fp .lights{position:absolute;left:0;right:0;top:14px;display:flex;justify-content:space-around;opacity:.9}
+  .fp .lights i{width:6px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 10px 4px rgba(255,255,255,.8)}
+  /* comic-style split: two photos divided by a lightning bolt, VS burst in the middle */
+  .fp .fighter{position:absolute;left:0;right:0;top:38px;bottom:0;overflow:hidden}
+  .fp .fighter img{width:100%;height:100%;object-fit:cover}
+  .fp .fighter.l{clip-path:polygon(0 0,60% 0,49% 40%,57% 38%,41% 100%,0 100%)}
+  .fp .fighter.r{clip-path:polygon(60% 0,100% 0,100% 100%,41% 100%,57% 38%,49% 40%)}
+  .fp .fighter.l img{object-position:28% 20%}
+  .fp .fighter.r img{object-position:72% 20%}
+  .fp .fighter::after{content:"";position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;opacity:.35;
+    background:repeating-conic-gradient(from 0deg at var(--cx) 38%,rgba(255,255,255,.55) 0 1.2deg,transparent 1.2deg 6deg);
+    -webkit-mask-image:radial-gradient(circle at var(--cx) 38%,transparent 22%,#000 70%);mask-image:radial-gradient(circle at var(--cx) 38%,transparent 22%,#000 70%)}
+  .fp .fighter.l::after{--cx:50%}.fp .fighter.r::after{--cx:50%}
+  .fp .bolt{position:absolute;left:0;right:0;top:38px;bottom:0;width:100%;height:calc(100% - 38px);z-index:2;pointer-events:none;overflow:visible}
+  .fp .bolt polyline{fill:none;stroke:#7a0d0a;stroke-width:1.6;stroke-linejoin:miter;filter:drop-shadow(0 0 3px rgba(255,60,40,.9))}
+  .fp .burst{position:absolute;left:51%;top:calc(38px + (100% - 38px) * .39);transform:translate(-50%,-50%) rotate(-6deg);z-index:3;width:104px;height:78px;display:grid;place-items:center;
+    background:#fff;clip-path:polygon(50% 0,60% 16%,78% 4%,80% 24%,100% 22%,90% 42%,100% 58%,82% 64%,86% 86%,66% 78%,56% 100%,44% 82%,26% 96%,22% 74%,0 72%,12% 52%,0 32%,20% 28%,18% 6%,38% 16%);
+    filter:drop-shadow(0 4px 10px rgba(0,0,0,.6))}
+  .fp .burst b{font-family:var(--display);font-size:38px;line-height:1;color:#e8452a;-webkit-text-stroke:2px #5a0d06;letter-spacing:-1px;transform:skewX(-8deg)}
+  .fp .names{position:absolute;left:50%;top:180px;transform:translate(-50%,-50%) rotate(-90deg);text-align:center;white-space:nowrap;z-index:2}
+  .fp .names .n{font-family:var(--display);line-height:.82;color:#f4f1ec;letter-spacing:2px;
+    text-shadow:0 2px 0 #8a8580,0 6px 18px rgba(0,0,0,.6);background:linear-gradient(#fff,#cfcac4);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 4px 8px rgba(0,0,0,.6))}
+  .fp .names .t{font-size:8.5px;letter-spacing:2.2px;font-weight:800;color:#fff;margin:4px 0}
+  .fp .aka-l,.fp .aka-r{position:absolute;top:262px;font-family:"Snell Roundhand","Brush Script MT",cursive;font-size:19px;color:#fff;text-shadow:0 2px 8px #000;z-index:2;max-width:46%}
+  .fp .aka-l{left:14px;transform:rotate(-6deg)}
+  .fp .aka-r{right:14px;transform:rotate(6deg);text-align:right}
+  .fp .arena{position:absolute;left:50%;bottom:170px;width:78%;height:70px;transform:translateX(-50%);border-radius:50%;
+    background:radial-gradient(ellipse at 50% 60%,rgba(80,160,90,.6),rgba(30,30,30,.9) 45%,transparent 70%);border-top:3px solid rgba(255,255,255,.55);opacity:.55}
+  .fp .bill{position:absolute;left:0;right:0;bottom:0;padding:34px 14px 14px;z-index:3;text-align:center;display:flex;flex-direction:column;gap:8px;
+    background:linear-gradient(transparent,rgba(20,6,5,.82) 28%,rgba(14,4,3,.96))}
+  .fp .bill .pres{margin-bottom:0}
+  .fp .bill .vs-line{font-family:var(--display);color:#fff;line-height:.95;letter-spacing:1px;text-shadow:0 3px 12px #000;white-space:nowrap}
+  .fp .bill .vs-line i{font-style:normal;color:var(--red);font-size:.6em;vertical-align:.18em;margin:0 4px}
+  .fp .bill .details{font-size:13px;font-weight:800;color:rgba(255,255,255,.88);letter-spacing:.3px}
+  .fp .bill .status{font-size:12.5px}
+    background:rgba(10,4,3,.82);border:1.5px solid var(--gold);box-shadow:0 4px 14px rgba(0,0,0,.5);overflow:hidden}
+  .bout-foot .cal-line{font-size:13px;font-weight:800;color:var(--gold);text-align:center}
+  .bout-foot .cal-line.both{color:var(--green)}
+  .bout-foot .cta.cal.done{background:var(--ink2);box-shadow:none;border:1px solid #444}
+  .fp .bill .cal-line{font-size:12.5px;font-weight:800;color:var(--gold)}
+  .fp .bill .cal-line.both{color:var(--green)}
+  .fp .bill .cta.cal.done{background:rgba(255,255,255,.12);box-shadow:none;border:1px solid rgba(255,255,255,.3)}
+  .fp .bill .cta.cal{margin:2px 0 0;padding:13px;font-size:15px}
+  .fp .bill .when-where{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--display);font-size:30px;letter-spacing:1px;color:#fff;line-height:1;text-shadow:0 3px 10px #000}
+  .fp .bill .when-where i{font-style:normal;color:var(--red);margin:0 6px}
+  .fp .bill .pres{font-size:9px;letter-spacing:3px;font-weight:800;color:rgba(255,255,255,.75);margin-bottom:6px}
+  .slots{display:flex;gap:10px}
+  .slot{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:11px 8px;border-radius:14px;font-size:14px;font-weight:800;color:#fff;
+    background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);backdrop-filter:blur(14px) saturate(160%);-webkit-backdrop-filter:blur(14px) saturate(160%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.45)}
+  .slot.filled{font-family:var(--display);font-size:20px;letter-spacing:1px;font-weight:400;line-height:1.05;background:rgba(0,0,0,.35)}
+  .slot.filled small{display:block;font-family:var(--body);font-size:9px;letter-spacing:2px;font-weight:800;opacity:.7}
+  .tag{position:absolute;top:12px;right:12px;z-index:4;font-size:10px;font-weight:900;letter-spacing:2px;padding:5px 9px;border-radius:6px}
+  .tag.tba{background:rgba(0,0,0,.55);color:var(--gold);border:1px solid var(--gold)}
+  .tag.booked{background:var(--green);color:#fff}
+  .bout-foot{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+  .status{font-size:13px;color:var(--paper-dim);display:flex;align-items:center;gap:8px;justify-content:center;text-align:center}
+  .status.ok{color:var(--green);font-weight:800}
+  .dots3 i{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--paper-dim);margin:0 1px;animation:bounce 1s infinite}
+  .dots3 i:nth-child(2){animation-delay:.15s}.dots3 i:nth-child(3){animation-delay:.3s}
+  @keyframes bounce{50%{transform:translateY(-4px)}}
+
+  @keyframes hot{50%{box-shadow:0 0 18px rgba(215,38,30,.5)}}
+  .fld{display:block}
+  .fld small{display:block;font-size:11px;letter-spacing:3px;font-weight:800;color:var(--red);margin-bottom:2px}
+  .cam-poster{position:absolute;inset:0;z-index:3}
+  .cam-poster[hidden]{display:none}
+  button.logo{background:none;border:0;padding:0;cursor:pointer;color:inherit;text-align:left}
+  button.logo:active{transform:scale(.97)}
+  .pw-wrap{position:relative;display:block}
+  .pw-wrap .big-input{padding-right:52px}
+  .pw-eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;border-radius:50%;background:transparent;color:var(--paper-dim);cursor:pointer;display:grid;place-items:center;transition:color .2s,background .2s}
+  .pw-eye:hover,.pw-eye.on{color:var(--paper);background:rgba(255,255,255,.08)}
+  .pw-eye svg{width:22px;height:22px}
+  /* ---------- profile ---------- */
+  .prof{flex:1;overflow:auto;padding:4px 18px 24px}
+  .prof .preview{height:340px}
+  .field{margin-top:16px}
+  .field label{display:block;font-size:11px;letter-spacing:2px;font-weight:800;color:var(--paper-dim);margin-bottom:4px}
+  .field input[type=text]{width:100%;background:var(--ink2);border:2px solid #2d2725;border-radius:12px;padding:12px 14px;font-size:17px;font-weight:700;outline:none}
+  .field input[type=text]:focus{border-color:var(--red)}
+  .row2{display:flex;gap:10px;margin-top:12px}
+  .saved{font-size:12px;color:var(--green);text-align:center;height:16px;margin-top:8px}
+
+  /* ---------- nav ---------- */
+  nav{display:flex;border-top:1px solid #2a2626;background:#0e0c0c;padding:6px 0 max(10px,env(safe-area-inset-bottom))}
+  nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px;font-size:11px;font-weight:700;color:#7d746a;position:relative}
+  nav button.on{color:var(--paper)}
+  nav button svg{width:24px;height:24px}
+  nav .badge{position:absolute;top:2px;left:calc(50% + 6px);background:var(--red);color:#fff;font-size:10px;min-width:17px;height:17px;border-radius:9px;display:grid;place-items:center;padding:0 4px}
+
+  /* ---------- match overlay ---------- */
+  .match{position:absolute;inset:0;z-index:40;display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;
+    background:radial-gradient(circle at 50% 35%,rgba(215,38,30,.55),rgba(10,8,8,.97) 65%)}
+  .match.on{display:flex;animation:fade .25s ease}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  .match .kicker{font-size:12px;letter-spacing:4px;font-weight:800;color:var(--gold)}
+  .match h1{font-family:var(--display);font-size:80px;line-height:.82;letter-spacing:2px;margin:6px 0 20px;color:var(--paper);text-shadow:4px 4px 0 var(--red-dark);animation:slam .45s cubic-bezier(.2,1.6,.4,1)}
+  @keyframes slam{from{transform:scale(2.4);opacity:0}to{transform:scale(1);opacity:1}}
+  .faceoff{display:flex;align-items:center;gap:6px;margin-bottom:18px}
+  .faceoff figure{width:128px}
+  .faceoff .fo{position:relative;width:128px;height:160px;border:4px solid var(--paper);box-shadow:5px 5px 0 #000;overflow:hidden}
+  .faceoff figure:first-child .fo{transform:rotate(-4deg)}
+  .faceoff figure:last-child .fo{transform:rotate(4deg)}
+  .faceoff figcaption{font-family:var(--display);font-size:24px;margin-top:8px;line-height:1}
+  .faceoff figcaption small{display:block;font-family:var(--body);font-size:11px;color:var(--paper-dim);margin-top:3px}
+  .faceoff .v{font-family:var(--display);font-size:46px;color:var(--gold);text-shadow:3px 3px 0 #000;margin:0 -4px;z-index:1}
+  .match p{color:var(--paper-dim);font-size:14px;margin-bottom:16px;line-height:1.4}
+  .match .btns{display:flex;flex-direction:column;gap:10px;width:100%}
+
+  /* ---------- liquid glass sheets ---------- */
+  .scrim{position:absolute;inset:0;z-index:60;background:rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .3s}
+  .scrim.on{opacity:1;pointer-events:auto}
+  .sheet{position:absolute;left:10px;right:10px;bottom:10px;z-index:61;border-radius:32px;padding:16px 16px 18px;color:#fff;
+    background:linear-gradient(160deg,rgba(255,255,255,.22),rgba(255,255,255,.06));
+    backdrop-filter:blur(30px) saturate(190%);-webkit-backdrop-filter:blur(30px) saturate(190%);
+    border:1px solid rgba(255,255,255,.32);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(255,255,255,.12),0 24px 60px rgba(0,0,0,.55);
+    transform:translateY(115%);transition:transform .45s cubic-bezier(.2,1.1,.3,1)}
+  .sheet.on{transform:none}
+  .sheet .grab{width:40px;height:5px;border-radius:3px;background:rgba(255,255,255,.5);margin:0 auto 12px}
+  .sheet h3{font-family:var(--display);font-size:30px;letter-spacing:1px;text-align:center;line-height:1}
+  .sheet .sh-sub{text-align:center;font-size:12px;opacity:.7;margin:4px 0 12px}
+  .days{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;scroll-snap-type:x mandatory;scrollbar-width:none}
+  .days::-webkit-scrollbar{display:none}
+  .day{flex:0 0 58px;scroll-snap-align:start;border-radius:18px;padding:8px 0;text-align:center;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18)}
+  .day small{display:block;font-size:10px;font-weight:800;letter-spacing:1px;opacity:.75}
+  .day b{display:block;font-family:var(--display);font-size:28px;line-height:1;font-weight:400}
+  .day.sel{background:rgba(255,255,255,.92);color:#1a1212;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+  .wheels{position:relative;display:flex;justify-content:center;gap:4px;height:180px;margin:4px 0 14px;border-radius:22px;background:rgba(0,0,0,.18)}
+  .wheels::before{content:"";position:absolute;left:12px;right:12px;top:72px;height:36px;border-radius:12px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.25);pointer-events:none}
+  .wheels .colon{font-family:var(--display);font-size:30px;align-self:center;opacity:.8}
+  .wheel{width:80px;height:180px;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none;
+    -webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
+  .wheel::-webkit-scrollbar{display:none}
+  .wheel div{height:36px;line-height:36px;text-align:center;font-family:var(--display);font-size:28px;scroll-snap-align:center}
+  .wheel .pad{height:72px}
+  .sheet .cta{box-shadow:0 4px 0 var(--red-dark)}
+  #map{height:300px;border-radius:22px;overflow:hidden;background:#1c2024;margin-bottom:10px}
+  .spots{display:flex;gap:6px;overflow-x:auto;padding-bottom:10px;scrollbar-width:none}
+  .spots::-webkit-scrollbar{display:none}
+  .spots button{flex:0 0 auto;padding:7px 11px;border-radius:999px;font-size:12px;font-weight:800;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25)}
+  .spots button.sel{background:#fff;color:#1a1212}
+  .place-name{width:100%;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.3);border-radius:14px;padding:11px 14px;font-size:15px;font-weight:700;color:#fff;outline:none;margin-bottom:10px}
+  .pin{width:26px;height:26px;border-radius:50% 50% 50% 0;background:var(--red);transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 4px 10px rgba(0,0,0,.5)}
+  .leaflet-container{font-family:var(--body)!important;background:#1c2024!important}
+  .dark-tiles{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6)}
+
+  .toast{position:absolute;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);background:var(--paper);color:var(--ink);
+    font-size:13px;font-weight:700;padding:10px 14px;border-radius:10px;opacity:0;transition:.25s;z-index:59;width:max-content;max-width:88%;text-align:center;pointer-events:none}
+  .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+  /* ---------- fight-match flow ---------- */
+  .bout-foot{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+  .bout-foot .status{font-size:13px;font-weight:800;color:var(--paper-dim);text-align:center}
+  .bout-foot .status.ok{color:var(--green)}
+  .bout-foot .status.bad{color:#ff8a7a}
+  .bout-foot .cta[disabled]{background:var(--ink2);box-shadow:none;color:#8a8077;border:1px dashed #4a403c}
+  .bout-foot .invite{background:var(--ink2);border:2px solid var(--gold);border-radius:14px;padding:12px 14px;text-align:center}
+  .bout-foot .invite small{display:block;font-size:10.5px;letter-spacing:2px;font-weight:800;color:var(--gold)}
+  .bout-foot .invite b{display:block;font-size:16px;margin-top:3px}
+  .fp .fighter.r.empty{background:repeating-linear-gradient(135deg,#191414 0 14px,#211a19 14px 28px)}
+  .fp .fighter.r.empty .who{position:absolute;left:72%;top:34%;transform:translate(-50%,-50%);text-align:center}
+  .fp .fighter.r.empty b{display:grid;place-items:center;width:88px;height:88px;border-radius:50%;border:3px dashed rgba(243,234,216,.5);font-family:var(--display);font-size:60px;color:var(--paper);margin:0 auto}
+  .fp .fighter.r.empty small{display:block;margin-top:8px;font-size:11px;letter-spacing:2.5px;font-weight:800;color:var(--paper-dim)}
+  .h-row{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+  .chal-btn{font-size:12.5px;font-weight:800;padding:8px 12px;border-radius:999px;background:var(--red);color:#fff;box-shadow:0 3px 0 var(--red-dark);margin-bottom:4px}
+  /* top bar filter button */
+  .fbtn{position:relative;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--ink2);border:1px solid #332d2b;color:var(--paper)}
+  .fbtn svg{width:20px;height:20px}
+  .fbtn i{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--red);display:none}
+  .fbtn.active i{display:block}
+  .fbtn[hidden]{display:none}
+  .f-lbl{font-size:11px;letter-spacing:2px;font-weight:800;opacity:.8;margin:6px 2px 8px}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:14px}
+  .chips button{padding:9px 14px;border-radius:999px;font-size:14px;font-weight:800;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);color:#fff}
+  .chips.wc button{padding:7px 11px;font-size:12px}
+  .chips button small{display:block;font-size:9.5px;opacity:.7;font-weight:700}
+  .chips button.sel{background:#fff;color:#1a1212}
+  /* full-screen pages inside the phone */
+  .overlay{position:absolute;inset:0;z-index:45;background:var(--ink);display:flex;flex-direction:column;animation:ovIn .32s cubic-bezier(.2,1,.3,1)}
+  .overlay[hidden]{display:none}
+  @keyframes ovIn{from{transform:translateX(30px);opacity:0}}
+  .ov-head{display:flex;align-items:center;gap:10px;padding:14px 14px 10px;border-bottom:1px solid #2a2626}
+  .ov-head h2{font-family:var(--display);font-size:26px;white-space:nowrap;line-height:1;letter-spacing:1px}
+  .back{width:38px;height:38px;flex:0 0 38px;border-radius:50%;background:var(--ink2);font-size:26px;line-height:1;display:grid;place-items:center;padding-bottom:3px}
+  .chat-who{display:flex;align-items:center;gap:10px;min-width:0}
+  .chat-who .ava{width:42px;height:42px;flex:0 0 42px;border-radius:50%;overflow:hidden;position:relative}
+  .chat-who .ava .poster{position:absolute;inset:0}
+  .chat-who .ava .neon,.chat-who .ava .sig{display:none}
+  .chat-who b{display:block;font-size:16px}
+  .chat-who small{display:block;font-size:11.5px;color:var(--paper-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chat-msgs{flex:1;overflow:auto;padding:16px 14px;display:flex;flex-direction:column;gap:8px}
+  .msg{max-width:78%;padding:9px 13px;border-radius:18px;font-size:15px;line-height:1.35;animation:pop .22s ease-out}
+  @keyframes pop{from{transform:scale(.9);opacity:0}}
+  .msg.me{align-self:flex-end;background:var(--red);color:#fff;border-bottom-right-radius:6px}
+  .msg.them{align-self:flex-start;background:var(--ink2);border:1px solid #2d2725;border-bottom-left-radius:6px}
+  .msg.sys{align-self:center;max-width:92%;font-size:12px;font-weight:700;color:var(--gold);background:none;text-align:center}
+  .chat-bar{display:flex;gap:8px;padding:10px 12px 14px;border-top:1px solid #2a2626}
+  .chat-bar input{flex:1;background:var(--ink2);border:2px solid #2d2725;border-radius:999px;padding:11px 16px;font-size:15px;outline:none;color:var(--paper)}
+  .chat-bar input:focus{border-color:var(--red)}
+  .chat-bar button{width:44px;height:44px;border-radius:50%;background:var(--red);color:#fff;font-size:18px}
+  .chal-body{flex:1;overflow:auto;padding:14px 16px 24px}
+  .chal-sub{font-size:13px;color:var(--paper-dim);text-align:center;margin:14px 8px;line-height:1.45}
+  .share-card{background:rgba(0,0,0,.25);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+  .share-card b{display:block;font-size:16px}
+  .share-card span{display:block;font-size:13px;opacity:.85;margin-top:3px;line-height:1.4}
+  .invite{z-index:50;background:radial-gradient(circle at 50% 30%,#3a0d0a,#0b0808 70%);overflow:auto}
+  .inv-body{padding:26px 22px;text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center}
+  .inv-body .kicker{font-size:11px;letter-spacing:3px;font-weight:800;color:var(--gold)}
+  .inv-body h1{font-family:var(--display);font-size:52px;line-height:.9}
+  .inv-body h1 span{color:var(--red)}
+  .inv-poster{width:210px;height:280px;border-radius:16px;overflow:hidden;position:relative;box-shadow:0 18px 40px rgba(0,0,0,.6)}
+  .inv-poster .poster{position:absolute;inset:0}
+  .inv-body p{font-size:14px;color:var(--paper-dim);line-height:1.5}
+  .inv-body p b{color:var(--paper)}
+  .inv-body .row2{width:100%;margin-top:0}
+  /* simulated e-mail banner */
+  .mail{position:absolute;left:10px;right:10px;top:10px;z-index:80;display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:20px;color:#fff;
+    background:rgba(40,36,36,.86);backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);border:1px solid rgba(255,255,255,.18);
+    box-shadow:0 14px 40px rgba(0,0,0,.5);transform:translateY(-130%);transition:transform .45s cubic-bezier(.2,1.1,.3,1);cursor:pointer}
+  .mail.on{transform:none}
+  .mail .mi{font-size:24px;line-height:1}
+  .mail small{display:block;font-size:10px;letter-spacing:1px;font-weight:800;opacity:.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mail b{display:block;font-size:14.5px;margin:2px 0}
+  .mail span{display:block;font-size:13px;opacity:.85;line-height:1.35}
+  .mail .mt{min-width:0}
+  .field input[type=email]{width:100%;background:var(--ink2);border:2px solid #2d2725;border-radius:12px;padding:12px 14px;font-size:16px;font-weight:700;outline:none;color:var(--paper)}
+  .field input[type=email]:focus{border-color:var(--red)}
+  .switch{display:flex!important;align-items:center;gap:10px;margin-top:10px;font-size:14px!important;letter-spacing:0!important;color:var(--paper)!important;cursor:pointer}
+  .switch input{display:none}
+  .switch span{width:46px;height:28px;border-radius:999px;background:#3a3331;position:relative;flex:0 0 46px;transition:.2s}
+  .switch span::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:.2s}
+  .switch input:checked+span{background:var(--green)}
+  .switch input:checked+span::after{left:21px}
+  /* 100 members, closes 1 January 2027 */
+  .spot-no{font-size:12px;font-weight:800;letter-spacing:2px;color:var(--gold);margin-top:6px}
+  .fbtn{margin-left:auto;margin-right:8px;width:34px!important;height:34px!important;flex:0 0 34px}
+  #topbar{padding-left:18px;padding-right:14px;gap:6px}
+  #topbar .logo{font-size:28px}
+  .closes{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-variant-numeric:tabular-nums;font-size:11px;font-weight:800;letter-spacing:0;padding:6px 10px!important;cursor:pointer;background:rgba(232,178,58,.08);color:var(--gold);border:1px solid rgba(232,178,58,.45);border-radius:999px;padding:5px 10px;white-space:nowrap}
+  .closes.hot{color:#fff;background:var(--red);border-color:var(--red)}
+  .endscreen{z-index:200;background:radial-gradient(circle at 50% 35%,#2a0a08,#050404 70%)}
+  .end-body{margin:auto 0;width:100%;box-sizing:border-box;padding:30px 24px;text-align:center;display:flex;flex-direction:column;gap:14px;align-items:center}
+  .end-body .kicker{font-size:11px;letter-spacing:3px;font-weight:800;color:var(--gold)}
+  .end-body h1{font-family:var(--display);font-size:50px;line-height:.92}
+  .end-body h1 span{color:var(--red)}
+  .end-body p{font-size:14.5px;color:var(--paper-dim);line-height:1.5}
+  .end-body .count{font-family:var(--display);font-size:40px;color:var(--paper)}
+  .end-count{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0 12px}
+  .end-count div{background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:8px 0;text-align:center}
+  .end-count b{display:block;font-family:var(--display);font-size:36px;line-height:1;font-weight:400;font-variant-numeric:tabular-nums}
+  .end-count small{font-size:9.5px;letter-spacing:1.5px;font-weight:800;opacity:.7}
+  .end-txt{font-size:13.5px;line-height:1.45;text-align:center;opacity:.9;margin:0 4px 12px}
+  .note{border-radius:18px;padding:14px 16px;margin-bottom:12px;background:rgba(255,255,255,.92);color:#1a1212;transform:rotate(-1deg);box-shadow:0 8px 24px rgba(0,0,0,.35)}
+  .note small{display:block;font-size:10px;letter-spacing:2px;font-weight:800;color:var(--red);margin-bottom:6px}
+  .note-txt{font-family:"Snell Roundhand","Brush Script MT","Segoe Script",cursive;font-size:21px;line-height:1.3}
+  .note-sig{display:block;text-align:right;font-family:"Snell Roundhand","Brush Script MT","Segoe Script",cursive;font-size:18px;margin-top:4px}
+  .reset{font-size:11px;color:#6d655c;text-decoration:underline;display:block;margin:18px auto 0}
+{{SPLASH_CSS}}
+{{POSTER_CSS}}
+</style>
+</head>
+<body>
+{{SVG}}
+<div class="phone" id="app">
+{{SPLASH_HTML}}
+  <!-- ONBOARDING -->
+  <div class="ob" id="ob" hidden>
+    <div class="ob-top"><button class="ob-back" id="obBack" aria-label="Back">←</button><div class="ob-prog" id="obProg"></div></div>
+
+    <section class="step" data-step="name">
+      <h1>WHO'S<br><span>STEPPING IN?</span></h1>
+      <p class="sub">Your name, and the name the crowd will chant.</p>
+      <p class="spot-no" id="spotNo"></p>
+      <div class="grow" style="display:flex;flex-direction:column;gap:26px;justify-content:center">
+        <label class="fld"><small>NAME</small><input class="big-input" id="inName" type="text" placeholder="First name" maxlength="16" autocomplete="given-name"></label>
+        <label class="fld"><small>AKA</small><input class="big-input" id="inAka" type="text" placeholder="Your boxer name" maxlength="22"></label>
+      </div>
+      <button class="cta" data-next disabled>Next</button>
+    </section>
+
+    <section class="step" data-step="password">
+      <h1>PICK A<br><span>PASSWORD</span></h1>
+      <p class="sub">So you can log back in. At least 4 characters.</p>
+      <div class="grow"><input class="big-input" id="inPw" type="password" placeholder="••••••" autocomplete="new-password"></div>
+      <button class="cta" data-next disabled>Next</button>
+    </section>
+
+    <section class="step" data-step="photo">
+      <h1>GIVE US YOUR<br><span>FIGHT FACE</span></h1>
+      <p class="sub">Look tough. This goes on your boxer card and every fight poster.</p>
+      <div class="grow">
+        <div class="cam" id="cam"><video id="camVideo" autoplay playsinline muted></video><img id="camShot" alt="" hidden><div class="hint" id="camHint">Starting camera…</div><div class="frame-tip">HEAD &amp; SHOULDERS IN FRAME</div><div class="cam-poster" id="camPoster" hidden></div></div>
+        <button class="shutter" id="shutter" aria-label="Take photo"></button>
+        <div class="cam-row"><button class="linkish" id="retake" hidden>Retake</button><button class="linkish" id="camRetry" hidden>Try the camera again</button></div>
+      </div>
+      <button class="cta" data-next disabled>Looking dangerous. Next</button>
+    </section>
+
+    <section class="step" data-step="gender">
+      <h1>CHOOSE YOUR<br><span>GENDER</span></h1>
+      <div class="grow" id="genders">
+        <button class="opt" data-g="man"><span class="e">🧔</span>I'm a man</button>
+        <button class="opt" data-g="woman"><span class="e">👩</span>I'm a woman</button>
+        <button class="opt" data-g="gay"><span class="e">🌈</span>I'm gay</button>
+      </div>
+      <button class="cta" data-next disabled>Next</button>
+    </section>
+
+    <section class="step" data-step="weight">
+      <h1>WHAT DO YOU<br><span>WEIGH IN AT?</span></h1>
+      <div class="grow">
+        <div class="kg"><span id="kgNum">72</span><small> kg</small></div>
+        <div class="wc-name" id="wcName">MIDDLEWEIGHT</div><div class="wc-range" id="wcRange">67–75 kg</div>
+        <input type="range" id="kg" min="45" max="120" value="72">
+      </div>
+      <button class="cta" id="obDone">Enter the club</button>
+    </section>
+
+  </div>
+
+  <!-- LOG IN -->
+  <div class="ob" id="login" hidden>
+    <div style="height:30px"></div>
+    <h1 class="lh">WELCOME<br><span>BACK, CHAMP</span></h1>
+    <p class="sub" style="color:var(--paper-dim);font-size:14px;margin-top:10px">Pick your weight and type your password.</p>
+    <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:18px">
+      <div><div style="font-size:11px;letter-spacing:2px;font-weight:800;color:var(--paper-dim)">YOUR WEIGHT</div>
+        <div class="kg" style="font-size:72px;text-align:left;margin-top:6px"><span id="lgKgNum">72</span><small style="font-size:26px"> kg</small></div>
+        <div class="wc-name" id="lgWc" style="text-align:left;font-size:22px;margin:0">MIDDLEWEIGHT</div>
+        <input type="range" id="lgKg" min="45" max="120" value="72" style="margin:16px 0 0"></div>
+      <input class="big-input" id="lgPw" type="password" placeholder="Password" autocomplete="current-password">
+      <div id="lgErr" style="color:var(--red);font-weight:800;font-size:13px;min-height:18px"></div>
+    </div>
+    <button class="cta" id="lgGo">Log in</button>
+    <button class="linkish" id="lgNew" style="margin-top:10px">New here? Make a new profile</button>
+  </div>
+
+  <header id="topbar" hidden><button class="logo" id="logo" title="Replay the intro">FIGHT<b>CLUB</b></button>
+    <button class="fbtn" id="fBtn" title="Fight filters" aria-label="Fight filters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><i></i></button>
+    <button class="closes" id="closes" title="FightClub deletes itself on 1 January 2027 at 10:00"></button></header>
+
+  <main>
+    <section class="view" id="vSwipe">
+      <div class="deck" id="deck"></div>
+      <div class="actions" id="actions">
+        <button class="btn-round duck" id="btnDuck" title="Duck (←)" aria-label="Duck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        <button class="btn-round fight" id="btnFight" title="Fight (→)" aria-label="Fight">{{FIST}}</button>
+      </div>
+    </section>
+
+    <section class="view" id="vFights">
+      <div class="list-head">
+        <div class="h-row"><h1>FIGHTS</h1><button class="chal-btn" id="chalBtn">＋ Challenge a friend</button></div>
+        <div class="filters" id="filters">
+          <button class="on" data-f="all">All<b id="cAll">0</b></button>
+          <button data-f="booked">Booked<b id="cBooked">0</b></button>
+          <button data-f="tba">TBA<b id="cTba">0</b></button>
+        </div>
+      </div>
+      <div class="list" id="fightList"></div>
+    </section>
+
+    <section class="view" id="vProfile">
+      <div class="list-head"><h1>YOUR PROFILE</h1></div>
+      <div class="prof">
+        <div class="preview" id="profPreview"></div>
+        <button class="ghost" id="profPhoto" style="width:100%">📸 New photo</button>
+        <div class="field"><label>NAME</label><input type="text" id="pName" maxlength="16"></div>
+        <div class="field"><label>A.K.A.</label><input type="text" id="pAka" maxlength="22"></div>
+        <div class="field"><label>WEIGHT · <span id="pWc"></span></label>
+          <div class="kg" style="font-size:56px;margin-top:6px"><span id="pKgNum"></span><small style="font-size:22px"> kg</small></div>
+          <input type="range" id="pKg" min="45" max="120" style="margin:14px 0 4px"></div>
+        <div class="field"><label>E-MAIL NOTIFICATIONS</label>
+          <input type="email" id="pEmail" placeholder="you@example.com" autocomplete="email">
+          <label class="switch"><input type="checkbox" id="pMail"><span></span>Mail me when someone vil slås</label></div>
+        <div class="saved" id="saved"></div>
+        <button class="ghost" id="logout" style="margin-top:18px">Log out</button>
+        <button class="reset" onclick="resetAll()">Reset prototype (start onboarding again)</button>
+      </div>
+    </section>
+
+    <div class="toast" id="toast"></div>
+  </main>
+
+  <nav id="nav" hidden>
+    <button class="on" data-tab="vSwipe">{{FIST_NAV}}Swipe</button>
+    <button data-tab="vFights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2.5" width="16" height="19" rx="1.5"/><path d="M8 7h8M8 17h8M12 10v4"/></svg>Fights<span class="badge" id="badge" hidden>0</span></button>
+    <button data-tab="vProfile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Your profile</button>
+  </nav>
+
+  <div class="match" id="match"></div>
+
+  <!-- chat: opens once you both agree on time and place -->
+  <div class="overlay" id="chat" hidden>
+    <div class="ov-head"><button class="back" id="chatBack" aria-label="Back">‹</button><div class="chat-who" id="chatWho"></div></div>
+    <div class="chat-msgs" id="chatMsgs"></div>
+    <div class="chat-bar"><input id="chatIn" placeholder="Talk some trash…" maxlength="300" autocomplete="off"><button id="chatSend" aria-label="Send">➤</button></div>
+  </div>
+
+  <!-- challenge a friend -->
+  <div class="overlay" id="chal" hidden>
+    <div class="ov-head"><button class="back" id="chalBack" aria-label="Back">‹</button><h2>CHALLENGE A FRIEND</h2></div>
+    <div class="chal-body" id="chalBody"></div>
+  </div>
+
+  <!-- someone's challenge link -->
+  <div class="overlay invite" id="invite" hidden><div class="inv-body" id="inviteBody"></div></div>
+
+  <!-- the club is full / the club is over -->
+  <div class="overlay endscreen" id="endScreen" hidden><div class="end-body" id="endBody"></div></div>
+
+  <!-- simulated e-mail notification -->
+  <div class="mail" id="mail"></div>
+
+  <!-- camera sheet for profile -->
+  <div class="scrim" id="scrim"></div>
+  <div class="sheet" id="sheetTime">
+    <div class="grab"></div>
+    <h3>PICK FIGHT NIGHT</h3><div class="sh-sub" id="timeSub"></div>
+    <div class="days" id="days"></div>
+    <div class="wheels"><div class="wheel" id="wH"></div><div class="colon">:</div><div class="wheel" id="wM"></div></div>
+    <button class="cta" id="timeOk">Set the time</button>
+  </div>
+  <div class="sheet" id="sheetPlace">
+    <div class="grab"></div>
+    <h3>PICK THE SPOT</h3><div class="sh-sub">Tap the map to drop a pin, or pick a classic.</div>
+    <div id="map"></div>
+    <div class="spots" id="spots"></div>
+    <input class="place-name" id="placeName" placeholder="Name this spot">
+    <button class="cta" id="placeOk" disabled>Set the place</button>
+  </div>
+  <div class="sheet" id="sheetFilter">
+    <div class="grab"></div>
+    <h3>FIGHT FILTERS</h3><div class="sh-sub">Who shows up when you swipe.</div>
+    <div class="f-lbl">I WANT TO FIGHT</div><div class="chips" id="fG"></div>
+    <div class="f-lbl">WEIGHT CLASS</div><div class="chips wc" id="fW"></div>
+    <button class="cta" id="fOk">Show boxers</button>
+  </div>
+  <div class="sheet" id="sheetShare">
+    <div class="grab"></div>
+    <h3>SEND THE CHALLENGE</h3><div class="sh-sub">Your friend opens the link and accepts, or proposes a new time.</div>
+    <div class="share-card"><b id="shareTitle"></b><span id="shareText"></span></div>
+    <input class="place-name" id="shareUrl" readonly>
+    <button class="cta" id="shareCopy">Copy link</button>
+  </div>
+  <div class="sheet" id="sheetEnd">
+    <div class="grab"></div>
+    <h3>THIS CLUB<br>SELF-DESTRUCTS</h3>
+    <div class="sh-sub">FightClub only exists until <b>1 January 2027 at 10:00</b>.</div>
+    <div class="end-count"><div><b id="endD">0</b><small>DAYS</small></div><div><b id="endH">00</b><small>HOURS</small></div><div><b id="endM">00</b><small>MIN</small></div><div><b id="endS">00</b><small>SEC</small></div></div>
+    <p class="end-txt">Then the app deletes itself. Every profile, photo, fight and chat is gone for good. No archive, no comeback. Make the fights count.</p>
+    <div class="note">
+      <small>A NOTE FROM THE FOUNDER</small>
+      <!-- Personal inspiration note: replace the placeholder text below -->
+      <p class="note-txt">[Your personal inspiration note goes here.]</p>
+      <span class="note-sig">— Dennis</span>
+    </div>
+    <button class="cta" id="endOk">Got it</button>
+  </div>
+  <div class="sheet" id="sheetCam">
+    <div class="grab"></div>
+    <h3>NEW FIGHT FACE</h3><div class="sh-sub">Smile optional.</div>
+    <div class="cam" style="width:230px;height:230px"><video id="camVideo2" autoplay playsinline muted></video><div class="hint" id="camHint2">Starting camera…</div></div>
+    <button class="shutter" id="shutter2" aria-label="Take photo"></button>
+    <button class="ghost" id="camCancel" style="border-color:rgba(255,255,255,.4)">Cancel</button>
+  </div>
+</div>
+
+<script>
+{{APP_JS}}
+</script>
+</body>
+</html>
