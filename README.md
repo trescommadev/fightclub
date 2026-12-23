@@ -13,4 +13,4 @@ Tinder for folk der gerne vil slås. A clickable prototype: swipe on boxers, mat
 python3 src/build.py
 ```
 
-The boxers in `Females/` and `Males/` are generated placeholder images.
+The boxer photos in `Females/` and `Males/` are shared with the permission of the people in them.
