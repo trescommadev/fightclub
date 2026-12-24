@@ -234,7 +234,6 @@ function startApp(){
     else if (f.prop && f.prop.by === "me") scheduleResponse(f);
     else scheduleTheirFirst(f);
   });
-  showIncoming();
 }
 function show(view){
   document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === view));
@@ -257,7 +256,7 @@ const pad2 = n => String(n).padStart(2, "0");
 function leftParts(){ const ms = Math.max(0, CLOSES - Date.now()); return { d: Math.floor(ms / 86400000), h: Math.floor(ms / 3600000) % 24, m: Math.floor(ms / 60000) % 60, s: Math.floor(ms / 1000) % 60 }; }
 function leftText(){ const p = leftParts(); return `${pad2(p.d)}:${pad2(p.h)}:${pad2(p.m)}:${pad2(p.s)}`; }   // DD:HH:MM:SS
 function selfDestruct(){
-  /* Wipe everything this app stored: profile, photo, password, fights, chats, challenges. */
+  /* Wipe everything this app stored: profile, photo, password, fights, chats. */
   try { localStorage.removeItem(KEY); localStorage.removeItem("fc-incoming"); sessionStorage.clear(); } catch {}
   S = fresh();
   document.querySelectorAll(".sheet.on").forEach(s => s.classList.remove("on")); $("#scrim").classList.remove("on");
@@ -295,7 +294,14 @@ function cardHTML(r, behind){
     <div class="info"><div class="name">${r.name.toUpperCase()}</div><div class="aka">a.k.a. “${r.nick}”</div></div>
   </div>`;
 }
+function measureDeck(){
+  const d = $("#deck"); if (!d || !d.offsetHeight) return;
+  document.documentElement.style.setProperty("--deckW", d.offsetWidth + "px");
+  document.documentElement.style.setProperty("--deckH", d.offsetHeight + "px");
+}
+addEventListener("resize", () => requestAnimationFrame(measureDeck));
 function renderDeck(){
+  requestAnimationFrame(measureDeck);
   const q = queue(), deck = $("#deck");
   $("#actions").style.visibility = q.length ? "visible" : "hidden";
   if (!q.length && unseen().length) {
@@ -356,7 +362,7 @@ function showMatch(f){
       <div class="v">VS</div>
       <figure><div class="fo">${poster(them, true)}</div><figcaption>${them.name.toUpperCase()}<small>“${them.nick}”</small></figcaption></figure>
     </div>
-    <p>Your fight poster is ready. Finish it together:<br>pick a time and a place.</p>
+    <p>I vil begge gerne slås. Nu skal I vælge tid og sted</p>
     <div class="btns"><button class="cta" id="mGo">Pick time and date</button><button class="ghost" id="mKeep">Keep swiping</button></div>`;
   m.classList.add("on");
   $("#mKeep").onclick = () => m.classList.remove("on");
@@ -389,14 +395,14 @@ function migrate(){
     else f.d = { when: f.when || null, place: f.place || null };
     if (f.booked && !f.chat) f.chat = [{ by: "sys", text: `You both agreed: ${sum(f.when, f.place)}. Say hi.`, t: Date.now() }];
   });
-  S.challenges = S.challenges || []; S.guests = S.guests || {};
+  S.guests = S.guests || {}; delete S.challenges; delete S.chal;
   S.want = S.want || { g: ["f", "m"], wc: [] };
 }
 
 function fightPoster(f, opp){
   const me = S.me, t = opp || byId(f.opp);
   const a = esc(me.name).toUpperCase(), b = esc(t.name).toUpperCase();
-  const booked = isBooked(f), chal = f.kind === "challenge";
+  const booked = isBooked(f);
   const lights = Array.from({ length: 9 }, () => "<i></i>").join("");
   /* Poster billing: FIGHTCLUB PRESENTS / A VS B / date · time · place */
   const head = `<div class="pres">FIGHTCLUB PRESENTS</div>
@@ -409,10 +415,9 @@ function fightPoster(f, opp){
     : f.prop ? `${head}<div class="details">${f.prop.by === "me" ? "Your proposal" : esc(t.name) + "'s proposal"}: ${sum(f.prop.when, f.prop.place)}</div>`
     : `${head}<div class="details">${sum(f.d.when, f.d.place)}</div>${slots}`;
   const corner = booked ? `<span class="tag booked">BOOKED</span>`
-    : chal ? `<span class="tag tba">${f.sentAt ? "CHALLENGE SENT" : "OPEN CHALLENGE"}</span>`
     : `<span class="tag tba">TBA</span>`;
   const right = t.img ? `<div class="fighter r"><img src="${src(t.img)}" alt="" style="filter:url(#fx-${palette(t)}) contrast(1.1)"></div>`
-    : `<div class="fighter r empty"><div class="who"><b>?</b><small>${chal ? "YOUR FRIEND" : esc(t.nick || "").toUpperCase()}</small></div></div>`;
+    : `<div class="fighter r empty"><div class="who"><b>?</b><small>${esc(t.nick || "").toUpperCase()}</small></div></div>`;
   return `<div class="fp">
     <div class="crowd"></div><div class="lights">${lights}</div>
     ${corner}
@@ -429,13 +434,12 @@ function fightPoster(f, opp){
 function footFor(f){
   const t = byId(f.opp), n = esc(t.name);
   if (f.booked) return `<div class="bout-foot"><div class="status ok">✓ You both accepted. It's on.</div>${calLine(f)}
-      <button class="cta cal${f.calMe ? " done" : ""}" data-act="cal">${f.calMe ? "✓ In your calendar · Add again" : "📅 Add to calendar"}</button>
-      <button class="ghost" data-act="chat">💬 Chat with ${n}</button></div>`;
+      <div class="resp two"><button class="cta cal${f.calMe ? " done" : ""}" data-act="cal">${f.calMe ? "✓ In calendar" : "📅 Add to calendar"}</button>
+      <button class="ghost chat-btn" data-act="chat">💬 Chat${f.unread ? `<b class="unread">${f.unread}</b>` : ""}</button></div></div>`;
   if (f.prop && f.prop.by === "me") return `<div class="bout-foot"><div class="status">Proposal sent. Waiting for ${n} to answer <span class="dots3"><i></i><i></i><i></i></span></div>
       <button class="ghost" data-act="change">Change proposal</button></div>`;
-  if (f.prop && f.prop.by === "them") return `<div class="bout-foot"><div class="invite"><small>${n.toUpperCase()} PROPOSES</small><b>${sum(f.prop.when, f.prop.place)}</b></div>
-      <button class="cta" data-act="accept">Accept</button>
-      <div class="row2" style="margin-top:0"><button class="ghost" data-act="decline">Decline</button><button class="ghost" data-act="counter">Propose new</button></div></div>`;
+  if (f.prop && f.prop.by === "them") return `<div class="bout-foot"><div class="resp">
+      <button class="cta" data-act="accept">Accept</button><button class="ghost" data-act="counter">New time</button><button class="ghost" data-act="decline">Reject</button></div></div>`;
   const ready = f.d.when && f.d.place;
   return `<div class="bout-foot">${f.declined ? `<div class="status bad">${n} declined your last proposal. Try another time or place.</div>` : ""}
       <button class="cta" data-act="send" ${ready ? "" : "disabled"}>${ready ? `Send proposal to ${n}` : "Add a time and a place to propose"}</button></div>`;
@@ -446,22 +450,13 @@ function renderFights(){
   $("#cAll").textContent = all.length; $("#cTba").textContent = tba.length; $("#cBooked").textContent = booked.length;
   document.querySelectorAll("#filters button").forEach(b => b.classList.toggle("on", b.dataset.f === filter));
   const list = filter === "tba" ? tba : filter === "booked" ? booked : all;
-  const chals = filter === "booked" ? "" : S.challenges.map(c => `<div class="bout chal" data-cid="${c.id}">${fightPoster(c, { name: "???", nick: "" })}
-      <div class="bout-foot"><div class="status">Challenge sent ${new Date(c.sentAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}. Waiting for your friend <span class="dots3"><i></i><i></i><i></i></span></div>
-      <div class="row2" style="margin-top:0"><button class="ghost" data-act="reshare">🔗 Share link again</button><button class="ghost" data-act="withdraw">Withdraw</button></div></div></div>`).join("");
-  if (!all.length && !chals) { $("#fightList").innerHTML = `<div class="nothing">No fights yet.<br>Swipe right on someone, or challenge a friend.</div>`; return; }
-  if (!list.length && !chals) { $("#fightList").innerHTML = `<div class="nothing">${filter === "booked" ? "Nothing booked yet. Agree on a time and a place first." : "Every fight is booked. Nice."}</div>`; return; }
-  $("#fightList").innerHTML = chals + list.map(f => `<div class="bout" data-id="${f.id}">${fightPoster(f)}${footFor(f)}</div>`).join("");
+  if (!all.length) { $("#fightList").innerHTML = `<div class="nothing">No fights yet.<br>Swipe right on someone. If they say “Fight” too, your poster shows up here.</div>`; return; }
+  if (!list.length) { $("#fightList").innerHTML = `<div class="nothing">${filter === "booked" ? "Nothing booked yet. Agree on a time and a place first." : "Every fight is booked. Nice."}</div>`; return; }
+  $("#fightList").innerHTML = list.map(f => `<div class="bout" data-id="${f.id}">${fightPoster(f)}${footFor(f)}</div>`).join("");
 }
 $("#fightList").onclick = e => {
   const act = e.target.closest("[data-act]"); if (!act) return;
   const box = act.closest(".bout");
-  if (box.dataset.cid) {
-    const c = S.challenges.find(x => x.id === box.dataset.cid);
-    if (act.dataset.act === "reshare") shareChallenge(c);
-    if (act.dataset.act === "withdraw") { S.challenges = S.challenges.filter(x => x !== c); save(); renderFights(); toast("Challenge withdrawn. The link no longer counts."); }
-    return;
-  }
   const f = S.fights.find(x => x.id === box.dataset.id), a = act.dataset.act;
   if (a === "time") openTime(f);
   if (a === "place") openPlace(f);
@@ -470,7 +465,7 @@ $("#fightList").onclick = e => {
   if (a === "send") sendProposal(f);
   if (a === "change") { f.prop = null; save(); renderFights(); updateBadge(); toast("Proposal withdrawn. Change it and send it again."); }
   if (a === "accept") book(f, "me");
-  if (a === "decline") { f.prop = null; save(); renderFights(); updateBadge(); toast(`You declined. Propose a time and a place that suits you.`); }
+  if (a === "decline") { f.prop = null; save(); renderFights(); updateBadge(); toast(`You rejected it. Propose a time and a place that suits you.`); }
   if (a === "counter") { f.d = { when: f.prop.when, place: f.prop.place }; f.prop = null; save(); renderFights(); updateBadge(); openTime(f); }
 };
 
@@ -516,12 +511,22 @@ function book(f, acceptedBy){
   const t = byId(f.opp);
   f.booked = true; f.when = f.prop.when; f.place = f.prop.place; f.prop = null; f.declined = false;
   f.chat = f.chat || [{ by: "sys", text: `You both agreed: ${sum(f.when, f.place)}. Say hi.`, t: Date.now() }];
-  save(); scheduleTheirCal(f);
+  save(); scheduleTheirCal(f); scheduleHello(f);
   if (acceptedBy === "them") notify(t, `Accepted ${sum(f.when, f.place)}. It's on. Add it to your calendar.`);
   else toast(`🥊 It's on. Chat with ${t.name} is open.`);
   refresh();
 }
-function refresh(){ updateBadge(); if ($("#vFights").classList.contains("on")) renderFights(); if (!$("#chal").hidden) renderChallenge(); }
+/* Simulated: once you agree, the other boxer opens the chat with a message. */
+function scheduleHello(f){
+  if (byId(f.opp).guest || f.chat.some(m => m.by === "them")) return;
+  setTimeout(() => {
+    const live = S.fights.find(x => x.id === f.id); if (!live || !live.booked || live.chat.some(m => m.by === "them")) return;
+    live.chat.push({ by: "them", text: `Så er det aftalt 🥊 Vi ses ${fmtDay(live.when)} kl. ${fmtTime(live.when)}.`, t: Date.now() });
+    if (chatF === live && !$("#chat").hidden) renderChat(); else live.unread = (live.unread || 0) + 1;
+    save(); refresh();
+  }, 4000 + Math.random() * 2000);
+}
+function refresh(){ updateBadge(); if ($("#vFights").classList.contains("on")) renderFights(); }
 
 /* Who has put the fight in their calendar, shown just above the button. */
 function calLine(f){
@@ -559,7 +564,7 @@ let chatF = null;
 const BANTER = ["See you there. Bring your gloves 🥊", "Hope you've been training.", "I'll go easy on you. Maybe.", "Loser buys the beers after 🍺",
   "Warm up at the spot 15 min before?", "👊", "Mouthguard. Don't forget it.", "Can't wait."];
 function openChat(f){
-  chatF = f; const t = byId(f.opp);
+  chatF = f; f.unread = 0; save(); refresh(); const t = byId(f.opp);
   $("#chatWho").innerHTML = `<div class="ava">${poster(t, true)}</div><div><b>${esc(t.name)}</b><small>“${esc(t.nick)}” · ${sum(f.when, f.place)}</small></div>`;
   renderChat(); $("#chat").hidden = false; setTimeout(() => $("#chatIn").focus(), 60);
 }
@@ -575,7 +580,8 @@ function sendChat(){
   setTimeout(() => { f.typing = true; if (chatF === f) renderChat(); }, 600);
   setTimeout(() => {
     f.typing = false; f.chat.push({ by: "them", text: BANTER[f.chat.filter(m => m.by === "them").length % BANTER.length], t: Date.now() });
-    save(); if (chatF === f && !$("#chat").hidden) renderChat();
+    if (chatF === f && !$("#chat").hidden) renderChat(); else { f.unread = (f.unread || 0) + 1; refresh(); }
+    save();
   }, 1800 + Math.random() * 1200);
 }
 $("#chatSend").onclick = sendChat;
@@ -606,81 +612,6 @@ $("#fOk").onclick = () => { save(); closeSheets(); renderDeck(); paintFilterBtn(
 $("#fBtn").onclick = openFilters;
 function paintFilterBtn(){ const n = (S.want.g.length < 2 ? 1 : 0) + (S.want.wc.length ? 1 : 0); $("#fBtn").classList.toggle("active", !!n); }
 
-/* ---------- challenge a friend ---------- */
-function newChallenge(){ return { id: "c" + Date.now(), kind: "challenge", d: { when: null, place: null } }; }
-function openChallenge(){ S.chal = S.chal && !S.chal.sentAt ? S.chal : newChallenge(); renderChallenge(); $("#chal").hidden = false; }
-function renderChallenge(){
-  const c = S.chal, ready = c.d.when && c.d.place;
-  $("#chalBody").innerHTML = `<div class="bout chal">${fightPoster(c, { name: "???", nick: "" })}</div>
-    <p class="chal-sub">Your poster, with an empty corner for your friend. Pick a time and a place, then send the link.</p>
-    <button class="cta" id="chalSend" ${ready ? "" : "disabled"}>${ready ? "🔗 Send challenge link" : "Add a time and a place first"}</button>`;
-  $("#chalSend").onclick = () => {
-    c.sentAt = Date.now(); c.when = c.d.when; c.place = c.d.place; c.url = challengeUrl(c);
-    S.challenges.unshift(c); S.chal = null; save();
-    $("#chal").hidden = true; filter = "all"; show("vFights"); shareChallenge(c);
-  };
-}
-$("#chalBody").onclick = e => {
-  const act = e.target.closest("[data-act]"); if (!act) return;
-  if (act.dataset.act === "time") openTime(S.chal);
-  if (act.dataset.act === "place") openPlace(S.chal);
-};
-$("#chalBack").onclick = () => { $("#chal").hidden = true; };
-$("#chalBtn").onclick = openChallenge;
-
-const b64u = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-const unb64u = s => decodeURIComponent(escape(atob(s.replace(/-/g, "+").replace(/_/g, "/"))));
-function challengeUrl(c){
-  const me = S.me;
-  const data = { i: c.id, n: me.name, a: me.nick, w: me.wc, t: c.when, p: { n: c.place.name, la: +c.place.lat.toFixed(5), lo: +c.place.lng.toFixed(5) } };
-  return location.href.split("#")[0] + "#vs=" + b64u(JSON.stringify(data));
-}
-async function shareChallenge(c){
-  const title = `${S.me.name} vil slås`;
-  const text = `${S.me.name} aka “${S.me.nick}” vil slås. ${fmtDay(c.when)} · ${fmtTime(c.when)} · ${c.place.name}. Tør du?`;
-  if (navigator.share) { try { await navigator.share({ title, text, url: c.url }); return; } catch (e) { if (e.name === "AbortError") return; } }
-  $("#shareTitle").textContent = title; $("#shareText").textContent = text; $("#shareUrl").value = c.url;
-  openSheet("#sheetShare");
-}
-$("#shareCopy").onclick = async () => {
-  const v = $("#shareText").textContent + "\n" + $("#shareUrl").value;
-  try { await navigator.clipboard.writeText(v); } catch { $("#shareUrl").select(); document.execCommand("copy"); }
-  toast("Link copied. Paste it to your friend.");
-};
-
-/* Opening someone's challenge link */
-function readIncoming(){
-  const m = location.hash.match(/^#vs=([\w-]+)/);
-  if (m) { try { localStorage.setItem("fc-incoming", unb64u(m[1])); } catch {} history.replaceState(null, "", location.pathname + location.search); }
-  try { return JSON.parse(localStorage.getItem("fc-incoming")); } catch { return null; }
-}
-let incoming = readIncoming();
-if (incoming) document.title = `${incoming.n} vil slås`;
-function showIncoming(){
-  if (!incoming || !S.me) return false;
-  const c = incoming;
-  if (S.challenges.some(x => x.id === c.i)) { localStorage.removeItem("fc-incoming"); incoming = null; toast("That's your own challenge link. Send it to a friend."); return false; }
-  const guest = { id: "g_" + c.i, name: c.n, nick: c.a, wc: c.w, img: null, guest: true };
-  const place = { name: c.p.n, lat: c.p.la, lng: c.p.lo };
-  $("#inviteBody").innerHTML = `<div class="kicker">YOU'VE BEEN CHALLENGED</div>
-    <h1>${esc(c.n).toUpperCase()}<br><span>VIL SLÅS</span></h1>
-    <div class="inv-poster">${poster(guest)}</div>
-    <p><b>${esc(c.n)}</b> aka “${esc(c.a)}” · ${CLASSES[c.w] ? CLASSES[c.w].name : ""}<br>${sum(c.t, place)}</p>
-    <button class="cta" id="invYes">Accept the fight</button>
-    <div class="row2"><button class="ghost" id="invNew">Propose new time</button><button class="ghost" id="invNo">Not now</button></div>`;
-  const take = () => {
-    S.guests[guest.id] = guest;
-    let f = S.fights.find(x => x.opp === guest.id);
-    if (!f) { f = { id: "f" + Date.now(), opp: guest.id, d: { when: null, place: null }, matchedAt: Date.now(), prop: { when: c.t, place, by: "them" } }; S.fights.unshift(f); }
-    localStorage.removeItem("fc-incoming"); incoming = null; $("#invite").hidden = true; document.title = "FightClub";
-    return f;
-  };
-  $("#invYes").onclick = () => { const f = take(); filter = "all"; show("vFights"); if (f.prop) book(f, "me"); };
-  $("#invNew").onclick = () => { const f = take(); f.d = { when: c.t, place }; f.prop = null; save(); filter = "all"; show("vFights"); openTime(f); };
-  $("#invNo").onclick = () => { localStorage.removeItem("fc-incoming"); incoming = null; $("#invite").hidden = true; };
-  $("#invite").hidden = false;
-  return true;
-}
 
 
 
@@ -702,7 +633,7 @@ function openTime(f){
   if (isBooked(f)) return toast("Time and place are locked for this fight.");
   if (f.prop) return toast("A proposal is on the table. Answer it or change it first.");
   editing = f; const base = f.d.when ? new Date(f.d.when) : (() => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(19, 0, 0, 0); return d; })();
-  $("#timeSub").textContent = f.kind === "challenge" ? "Challenge a friend" : `vs ${byId(f.opp).name} “${byId(f.opp).nick}”`;
+  $("#timeSub").textContent = `vs ${byId(f.opp).name} “${byId(f.opp).nick}”`;
   const today = new Date(); today.setHours(0,0,0,0);
   const days = Array.from({ length: 21 }, (_, i) => { const d = new Date(today); d.setDate(d.getDate() + i); return d; });
   pickDay = new Date(base); pickDay.setHours(0,0,0,0);
@@ -809,7 +740,7 @@ function resetAll(){
   localStorage.removeItem(KEY); location.reload();
 }
 document.addEventListener("keydown", e => {
-  if (!$("#ob").hidden || !$("#login").hidden || !$("#chat").hidden || !$("#chal").hidden || !$("#invite").hidden || document.querySelector(".sheet.on") || e.target.matches("input")) return;
+  if (!$("#ob").hidden || !$("#login").hidden || !$("#chat").hidden || document.querySelector(".sheet.on") || e.target.matches("input")) return;
   if ($("#match").classList.contains("on")) { if (e.key === "Escape") $("#match").classList.remove("on"); return; }
   if (!$("#vSwipe").classList.contains("on")) return;
   if (e.key === "ArrowRight") decide(true);

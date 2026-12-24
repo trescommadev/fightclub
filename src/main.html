@@ -123,7 +123,7 @@
   .nothing{color:var(--paper-dim);font-size:14px;text-align:center;padding:40px 16px;line-height:1.5}
   .bout{scroll-snap-align:start}
   /* the fight poster (Fury v Whyte style) */
-  .fp{position:relative;height:560px;border-radius:14px;overflow:hidden;box-shadow:0 14px 34px rgba(0,0,0,.6);
+  .fp{position:relative;height:min(380px,46dvh);min-height:300px;border-radius:14px;overflow:hidden;box-shadow:0 14px 34px rgba(0,0,0,.6);
     background:radial-gradient(ellipse 90% 40% at 50% 0%,rgba(255,255,255,.35),transparent 70%),linear-gradient(#8f8782 0%,#5a4a46 38%,#3b1a16 70%,#1c0907 100%)}
   .fp .crowd{position:absolute;left:0;right:0;top:0;height:42%;opacity:.25;
     background:repeating-linear-gradient(90deg,rgba(255,255,255,.5) 0 2px,transparent 2px 14px),repeating-linear-gradient(0deg,rgba(0,0,0,.6) 0 2px,transparent 2px 10px)}
@@ -203,7 +203,7 @@
   .pw-eye svg{width:22px;height:22px}
   /* ---------- profile ---------- */
   .prof{flex:1;overflow:auto;padding:4px 18px 24px}
-  .prof .preview{height:340px}
+  .prof .preview{width:var(--deckW,354px)!important;height:var(--deckH,520px);aspect-ratio:auto;margin:4px -5px 14px!important;max-width:none}
   .field{margin-top:16px}
   .field label{display:block;font-size:11px;letter-spacing:2px;font-weight:800;color:var(--paper-dim);margin-bottom:4px}
   .field input[type=text]{width:100%;background:var(--ink2);border:2px solid #2d2725;border-radius:12px;padding:12px 14px;font-size:17px;font-weight:700;outline:none}
@@ -274,7 +274,7 @@
   .leaflet-container{font-family:var(--body)!important;background:#1c2024!important}
   .dark-tiles{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.6)}
 
-  .toast{position:absolute;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);background:var(--paper);color:var(--ink);
+  .toast{position:absolute;left:50%;top:64px;bottom:auto;transform:translateX(-50%) translateY(-20px);background:var(--paper);color:var(--ink);
     font-size:13px;font-weight:700;padding:10px 14px;border-radius:10px;opacity:0;transition:.25s;z-index:59;width:max-content;max-width:88%;text-align:center;pointer-events:none}
   .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
   /* ---------- fight-match flow ---------- */
@@ -283,15 +283,10 @@
   .bout-foot .status.ok{color:var(--green)}
   .bout-foot .status.bad{color:#ff8a7a}
   .bout-foot .cta[disabled]{background:var(--ink2);box-shadow:none;color:#8a8077;border:1px dashed #4a403c}
-  .bout-foot .invite{background:var(--ink2);border:2px solid var(--gold);border-radius:14px;padding:12px 14px;text-align:center}
-  .bout-foot .invite small{display:block;font-size:10.5px;letter-spacing:2px;font-weight:800;color:var(--gold)}
-  .bout-foot .invite b{display:block;font-size:16px;margin-top:3px}
   .fp .fighter.r.empty{background:repeating-linear-gradient(135deg,#191414 0 14px,#211a19 14px 28px)}
   .fp .fighter.r.empty .who{position:absolute;left:72%;top:34%;transform:translate(-50%,-50%);text-align:center}
   .fp .fighter.r.empty b{display:grid;place-items:center;width:88px;height:88px;border-radius:50%;border:3px dashed rgba(243,234,216,.5);font-family:var(--display);font-size:60px;color:var(--paper);margin:0 auto}
   .fp .fighter.r.empty small{display:block;margin-top:8px;font-size:11px;letter-spacing:2.5px;font-weight:800;color:var(--paper-dim)}
-  .h-row{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
-  .chal-btn{font-size:12.5px;font-weight:800;padding:8px 12px;border-radius:999px;background:var(--red);color:#fff;box-shadow:0 3px 0 var(--red-dark);margin-bottom:4px}
   /* top bar filter button */
   .fbtn{position:relative;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--ink2);border:1px solid #332d2b;color:var(--paper)}
   .fbtn svg{width:20px;height:20px}
@@ -327,8 +322,6 @@
   .chat-bar input{flex:1;background:var(--ink2);border:2px solid #2d2725;border-radius:999px;padding:11px 16px;font-size:15px;outline:none;color:var(--paper)}
   .chat-bar input:focus{border-color:var(--red)}
   .chat-bar button{width:44px;height:44px;border-radius:50%;background:var(--red);color:#fff;font-size:18px}
-  .chal-body{flex:1;overflow:auto;padding:14px 16px 24px}
-  .chal-sub{font-size:13px;color:var(--paper-dim);text-align:center;margin:14px 8px;line-height:1.45}
   .share-card{background:rgba(0,0,0,.25);border-radius:16px;padding:12px 14px;margin-bottom:10px}
   .share-card b{display:block;font-size:16px}
   .share-card span{display:block;font-size:13px;opacity:.85;margin-top:3px;line-height:1.4}
@@ -383,6 +376,12 @@
   .note small{display:block;font-size:10px;letter-spacing:2px;font-weight:800;color:var(--red);margin-bottom:6px}
   .note-txt{font-family:"Snell Roundhand","Brush Script MT","Segoe Script",cursive;font-size:21px;line-height:1.3}
   .note-sig{display:block;text-align:right;font-family:"Snell Roundhand","Brush Script MT","Segoe Script",cursive;font-size:18px;margin-top:4px}
+  .resp{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px}
+  .resp.two{grid-template-columns:1.4fr 1fr}
+  .bout-foot .status,.bout-foot .cal-line{font-size:13px;font-weight:800;text-align:center;margin:0}
+  .resp .cta,.resp .ghost{padding:13px 6px;font-size:14px;width:auto}
+  .chat-btn{position:relative}
+  .chat-btn .unread{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;margin-left:8px;border-radius:999px;background:var(--red);color:#fff;font-size:12px;vertical-align:1px}
   .reset{font-size:11px;color:#6d655c;text-decoration:underline;display:block;margin:18px auto 0}
 {{SPLASH_CSS}}
 {{POSTER_CSS}}
@@ -479,7 +478,7 @@
 
     <section class="view" id="vFights">
       <div class="list-head">
-        <div class="h-row"><h1>FIGHTS</h1><button class="chal-btn" id="chalBtn">＋ Challenge a friend</button></div>
+        <h1>FIGHTS</h1>
         <div class="filters" id="filters">
           <button class="on" data-f="all">All<b id="cAll">0</b></button>
           <button data-f="booked">Booked<b id="cBooked">0</b></button>
@@ -526,15 +525,6 @@
     <div class="chat-bar"><input id="chatIn" placeholder="Talk some trash…" maxlength="300" autocomplete="off"><button id="chatSend" aria-label="Send">➤</button></div>
   </div>
 
-  <!-- challenge a friend -->
-  <div class="overlay" id="chal" hidden>
-    <div class="ov-head"><button class="back" id="chalBack" aria-label="Back">‹</button><h2>CHALLENGE A FRIEND</h2></div>
-    <div class="chal-body" id="chalBody"></div>
-  </div>
-
-  <!-- someone's challenge link -->
-  <div class="overlay invite" id="invite" hidden><div class="inv-body" id="inviteBody"></div></div>
-
   <!-- the club is full / the club is over -->
   <div class="overlay endscreen" id="endScreen" hidden><div class="end-body" id="endBody"></div></div>
 
@@ -565,13 +555,6 @@
     <div class="f-lbl">WEIGHT CLASS</div><div class="chips wc" id="fW"></div>
     <button class="cta" id="fOk">Show boxers</button>
   </div>
-  <div class="sheet" id="sheetShare">
-    <div class="grab"></div>
-    <h3>SEND THE CHALLENGE</h3><div class="sh-sub">Your friend opens the link and accepts, or proposes a new time.</div>
-    <div class="share-card"><b id="shareTitle"></b><span id="shareText"></span></div>
-    <input class="place-name" id="shareUrl" readonly>
-    <button class="cta" id="shareCopy">Copy link</button>
-  </div>
   <div class="sheet" id="sheetEnd">
     <div class="grab"></div>
     <h3>THIS CLUB<br>SELF-DESTRUCTS</h3>
@@ -581,7 +564,7 @@
     <div class="note">
       <small>A NOTE FROM THE FOUNDER</small>
       <!-- Personal inspiration note: replace the placeholder text below -->
-      <p class="note-txt">[Your personal inspiration note goes here.]</p>
+      <p class="note-txt">du ønskes en glædelig jul og god slåskamp &lt;3</p>
       <span class="note-sig">— Dennis</span>
     </div>
     <button class="cta" id="endOk">Got it</button>
