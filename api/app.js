@@ -162,6 +162,23 @@ async function chalTake(u, b){
   return { fid: f.id };
 }
 
+/* Leave the club: your profile, photo, fights and chats are deleted. */
+async function leave(u){
+  const fs = await myFights(u.id), cids = await cmd("SMEMBERS", "cl:" + u.id);
+  const cmds = [];
+  for (const f of fs) {
+    const o = opp(f, u.id);
+    cmds.push(["DEL", "f:" + f.id, "m:" + f.id, `rd:${f.id}:${f.a}`, `rd:${f.id}:${f.b}`, "pair:" + [f.a, f.b].sort().join(":")], ["SREM", "fl:" + o, f.id], ["INCR", "ver:" + o]);
+  }
+  for (const c of cids) cmds.push(["DEL", "c:" + c]);
+  const ids = await cmd("SMEMBERS", "users");
+  for (const i of ids) if (i !== u.id) cmds.push(["SREM", "like:" + i, u.id], ["SREM", "seen:" + i, u.id]);
+  cmds.push(["DEL", "u:" + u.id, "pw:" + u.id, "img:" + u.id, "thumb:" + u.id, "fl:" + u.id, "cl:" + u.id, "like:" + u.id, "seen:" + u.id, "ver:" + u.id],
+    ["SREM", "users", u.id], ["INCR", "ver:all"]);
+  await pipe(cmds);
+  return {};
+}
+
 /* ---------- everything the app shows, in one call ---------- */
 async function sync(u){
   const [ids, seen, fids, cids, ver, verAll] = await pipe([["SMEMBERS", "users"], ["SMEMBERS", "seen:" + u.id], ["SMEMBERS", "fl:" + u.id],
@@ -209,6 +226,7 @@ module.exports = async (req, res) => {
     const u = await me(req);
     if (op === "ping") { const [v, a] = await cmd("MGET", "ver:" + u.id, "ver:all"); return send(200, { ver: +v || 0, verAll: +a || 0 }); }
     if (op === "sync") return send(200, await sync(u));
+    if (op === "leave") { await leave(u); await cmd("DEL", "tok:" + req.headers["x-token"]); return send(200, {}); }
     if (op === "logout") { await cmd("DEL", "tok:" + req.headers["x-token"]); return send(200, {}); }
     if (op === "profile") return send(200, await profile(u, b));
     if (op === "swipe") return send(200, await swipe(u, b));
