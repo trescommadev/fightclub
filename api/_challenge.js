@@ -7,5 +7,5 @@ function when(t){
   const wd = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(p.weekday);
   return `${DAYS[wd]} ${p.day}. ${MONTHS[+p.month - 1]} kl. ${p.hour}:${p.minute}`;
 }
-const blurb = c => `Skal vi slås ${when(c.when)} og ${c.place.name}`;
+const blurb = () => "skal vi slås?";
 module.exports = { when, blurb };

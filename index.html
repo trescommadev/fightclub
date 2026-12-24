@@ -1396,7 +1396,7 @@ function daWhen(t){
 async function shareChallenge(c){
   if (!c) return;
   const title = `${S.me.name} vs dig`;
-  const text = `Skal vi slås ${daWhen(c.when)} og ${c.place.name}`;
+  const text = "skal vi slås?";
   if (navigator.share) { try { await navigator.share({ title, text, url: c.url }); return; } catch (e) { if (e.name === "AbortError") return; } }
   $("#shareTitle").textContent = title; $("#shareText").textContent = text; $("#shareUrl").value = c.url;
   openSheet("#sheetShare");
