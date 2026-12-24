@@ -598,7 +598,6 @@ function renderChallenge(){
   const c = S.chal;
   $("#chalBody").innerHTML = `<div class="bout chal">${fightPoster(c, { name: "???", nick: "" })}</div>
     <button class="cta" id="chalSend" style="margin-top:14px">🔗 Inviter ven til slåskamp</button>`;
-  renderSent();
   $("#chalSend").onclick = async () => {
     $("#chalSend").disabled = true;
     try {
@@ -609,18 +608,6 @@ function renderChallenge(){
     } catch { renderChallenge(); }
   };
 }
-function renderSent(){
-  $("#chalSent").innerHTML = S.challenges.length ? `<div class="sec-h">SENT CHALLENGES</div>` + S.challenges.map(c => `<div class="bout chal" data-cid="${c.id}">${fightPoster(c, { name: "???", nick: "" })}
-      <div class="bout-foot"><div class="status">Challenge sent ${new Date(c.sentAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}. Waiting for your friend <span class="dots3"><i></i><i></i><i></i></span></div>
-      <div class="resp two"><button class="ghost" data-act="reshare">🔗 Share link again</button><button class="ghost" data-act="withdraw">Withdraw</button></div></div></div>`).join("") : "";
-}
-$("#chalSent").onclick = async e => {
-  const act = e.target.closest("[data-act]"); if (!act) return;
-  const c = S.challenges.find(x => x.id === act.closest(".bout").dataset.cid); if (!c) return;
-  if (act.dataset.act === "reshare") shareChallenge(c);
-  if (act.dataset.act === "withdraw") { try { await api("chalDel", { id: c.id }); await sync(); toast("Challenge withdrawn."); } catch {} }
-};
-
 function tintedThumb(src){
   return new Promise(res => {
     const img = new Image();
