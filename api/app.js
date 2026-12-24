@@ -133,7 +133,7 @@ async function act(u, b){
 
 /* ---------- challenge a friend ---------- */
 async function chalNew(u, b){
-  const c = { id: rid(5), by: u.id, when: when(b.when), place: place(b.place), created: Date.now(), taken: null };
+  const c = { id: rid(5), by: u.id, when: b.when ? when(b.when) : null, place: b.place ? place(b.place) : null, created: Date.now(), taken: null };
   await pipe([["SET", "c:" + c.id, JSON.stringify(c)], ["SADD", "cl:" + u.id, c.id], ...bump(u.id)]);
   return { id: c.id };
 }
@@ -151,7 +151,7 @@ async function chalTake(u, b){
   need(c.by !== u.id, "That's your own challenge. Send it to a friend.");
   need(!c.taken || c.taken === u.id, "Someone else already took this challenge.", 409);
   const { f } = await makeFight(c.by, u.id, { chal: c.id });
-  if (!f.booked) {
+  if (!f.booked && c.when && c.place) {
     f.prop = { when: c.when, place: c.place, by: c.by }; f.rounds = (f.rounds || 0) + 1;
     const msgs = [["RPUSH", "m:" + f.id, sys("prop", { who: c.by, when: c.when, place: c.place })]];
     if (b.accept && c.when > Date.now()) { book(f); msgs.push(["RPUSH", "m:" + f.id, sys("book", { when: f.when, place: f.place })]); }

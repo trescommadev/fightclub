@@ -1166,7 +1166,8 @@ function fightPoster(f, opp){
          ${f.d.when ? `<button class="slot filled" data-act="time"><small>TID</small>${fmtPosterDate(f.d.when)} · ${fmtTime(f.d.when)}</button>` : `<button class="slot" data-act="time">＋ Tid</button>`}
          ${f.d.place ? `<button class="slot filled" data-act="place"><small>STED</small>${esc(f.d.place.name).toUpperCase()}</button>` : `<button class="slot" data-act="place">＋ Sted</button>`}
        </div>`;
-  const bill = booked ? `${head}<div class="details">🔒 ${sum(f.when, f.place)}</div>`
+  const bill = chal ? head
+    : booked ? `${head}<div class="details">🔒 ${sum(f.when, f.place)}</div>`
     : f.prop ? `${head}<div class="details">${f.prop.by === "me" ? "Your proposal" : esc(t.name) + "'s proposal"}: ${sum(f.prop.when, f.prop.place)}</div>`
     : `${head}<div class="details">${f.d.when || f.d.place ? sum(f.d.when, f.d.place) : "Vælg tid og sted for jeres slåskamp"}</div>${slots}`;
   const corner = booked ? `<span class="tag booked">BOOKED</span>`
@@ -1336,27 +1337,21 @@ function newChallenge(){ return { id: "draft", kind: "challenge", d: { when: nul
 function openChallenge(){ S.chal = S.chal && S.chal.id === "draft" ? S.chal : newChallenge(); renderChallenge(); }
 function renderChallenge(){
   if (!S.chal) S.chal = newChallenge();
-  const c = S.chal, ready = c.d.when && c.d.place;
+  const c = S.chal;
   $("#chalBody").innerHTML = `<div class="bout chal">${fightPoster(c, { name: "???", nick: "" })}</div>
-    <p class="chal-sub">Your poster, with an empty corner for your friend. Pick a time and a place, then send the link.</p>
-    <button class="cta" id="chalSend" ${ready ? "" : "disabled"}>${ready ? "🔗 Send challenge link" : "Add a time and a place first"}</button>`;
+    <p class="chal-sub">Your poster, with an empty corner for your friend. Send the link. When they say yes, you pick a time and a place together.</p>
+    <button class="cta" id="chalSend">🔗 Send challenge link</button>`;
   renderSent();
   $("#chalSend").onclick = async () => {
     $("#chalSend").disabled = true;
-    if (c.d.when < Date.now()) { toast("That time has passed. Pick a later one."); return renderChallenge(); }
     try {
-      const r = await api("chalNew", { when: c.d.when, place: c.d.place });
+      const r = await api("chalNew", {});
       S.chal = null; save(); await sync();
       openChallenge(); $("#vChallenge .list").scrollTop = 0;
       shareChallenge(S.challenges.find(x => x.id === r.id));
     } catch { renderChallenge(); }
   };
 }
-$("#chalBody").onclick = e => {
-  const act = e.target.closest("[data-act]"); if (!act) return;
-  if (act.dataset.act === "time") openTime(S.chal);
-  if (act.dataset.act === "place") openPlace(S.chal);
-};
 function renderSent(){
   $("#chalSent").innerHTML = S.challenges.length ? `<div class="sec-h">SENT CHALLENGES</div>` + S.challenges.map(c => `<div class="bout chal" data-cid="${c.id}">${fightPoster(c, { name: "???", nick: "" })}
       <div class="bout-foot"><div class="status">Challenge sent ${new Date(c.sentAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}. Waiting for your friend <span class="dots3"><i></i><i></i><i></i></span></div>
@@ -1423,14 +1418,14 @@ async function showIncoming(){
   $("#inviteBody").innerHTML = `<div class="kicker">YOU'VE BEEN CHALLENGED</div>
     <h1>${esc(by.name).toUpperCase()}<br><span>VS DIG</span></h1>
     <div class="inv-poster">${poster(by)}</div>
-    <p><b>${esc(by.name)}</b> aka “${esc(by.nick)}” · ${CLASSES[by.wc] ? CLASSES[by.wc].name : ""}<br>${sum(c.when, c.place)}</p>
+    <p><b>${esc(by.name)}</b> aka “${esc(by.nick)}” · ${CLASSES[by.wc] ? CLASSES[by.wc].name : ""}${c.when ? "<br>" + sum(c.when, c.place) : ""}</p>
     <button class="cta" id="invYes">Accept the fight</button>
-    <div class="row2"><button class="ghost" id="invNew">Propose new time</button><button class="ghost" id="invNo">Not now</button></div>`;
+    ${c.when ? `<div class="row2"><button class="ghost" id="invNew">Propose new time</button><button class="ghost" id="invNo">Not now</button></div>` : `<button class="ghost" id="invNo" style="width:100%">Not now</button>`}`;
   const take = async accept => {
     try { const r = await api("chalTake", { id, accept }); done(); myMatches.add(r.fid); await sync(); return S.fights.find(f => f.id === r.fid); } catch { return null; }
   };
-  $("#invYes").onclick = async () => { const f = await take(true); if (f) { openChat(f); toast("🥊 It's on. Say hi."); } };
-  $("#invNew").onclick = async () => { const f = await take(false); if (f && f.prop) { f.d = { when: f.prop.when, place: f.prop.place, counter: true }; f.theirs = f.prop; f.prop = null; save(); openBout(f); openTime(f); } };
+  $("#invYes").onclick = async () => { const f = await take(true); if (f) { openChat(f); toast(f.booked ? "🥊 It's on. Say hi." : "🥊 It's a fight! Pick a time and a place together."); } };
+  if ($("#invNew")) $("#invNew").onclick = async () => { const f = await take(false); if (f && f.prop) { f.d = { when: f.prop.when, place: f.prop.place, counter: true }; f.theirs = f.prop; f.prop = null; save(); openBout(f); openTime(f); } };
   $("#invNo").onclick = done;
   $("#invite").hidden = false;
   return true;

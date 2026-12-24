@@ -8,7 +8,7 @@ async function get(key){
 }
 async function parse(id){
   const c = JSON.parse(await get("c:" + id)), by = JSON.parse(await get("u:" + c.by)), thumb = await get("thumb:" + c.by);
-  return { n: by.name, t: c.when, p: { n: c.place.name }, photo: thumb ? "data:image/jpeg;base64," + thumb : null };
+  return { n: by.name, t: c.when, p: c.place ? { n: c.place.name } : null, photo: thumb ? "data:image/jpeg;base64," + thumb : null };
 }
 const DAYS = ["søndag", "mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag"];
 const MONTHS = ["januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november", "december"];
@@ -58,7 +58,7 @@ export default async function handler(req, res){
       h("div", { color: "rgba(255,255,255,.8)", fontSize: 26, letterSpacing: 10, display: "flex" }, "FIGHTCLUB PRESENTS"),
       h("div", { color: "#fff", fontSize: 92, lineHeight: 1, display: "flex", alignItems: "center", marginTop: 6 }, [
         h("span", {}, name), h("span", { color: "#d7261e", fontSize: 54, margin: "0 22px" }, "VS"), h("span", {}, "DIG")]),
-      h("div", { color: "#e8b23a", fontSize: 30, marginTop: 10, display: "flex" }, `${when(c.t)} · ${String(c.p?.n || "")}`),
+      h("div", { color: "#e8b23a", fontSize: 30, marginTop: 10, display: "flex" }, c.t && c.p ? `${when(c.t)} · ${String(c.p.n)}` : "SKAL VI SLÅS?"),
     ]),
   ]);
   const img = new ImageResponse(tree, { width: 1200, height: 630, fonts: anton ? [{ name: "Anton", data: anton, weight: 400, style: "normal" }] : [] });
