@@ -1,14 +1,13 @@
-import { parse, blurb } from "./_challenge.js";
-export const config = { runtime: "edge" };
+const { parse, blurb } = require("./_challenge.js");
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 /* The page a challenge link opens. Link previews read its tags; people are sent on into the app. */
-export default function handler(req){
-  const url = new URL(req.url);
+module.exports = (req, res) => {
+  const url = new URL(req.url, `https://${req.headers["x-forwarded-host"] || req.headers.host}`);
   const d = url.searchParams.get("d") || "";
   let c;
-  try { c = parse(d); } catch { return Response.redirect(url.origin + "/", 302); }
+  try { c = parse(d); } catch { res.writeHead(302, { location: "/" }); return res.end(); }
   const title = `${c.n} vil slås`, desc = blurb(c), img = `${url.origin}/og/${d}`;
   const html = `<!DOCTYPE html><html lang="da"><head><meta charset="utf-8">
 <title>${esc(title)}</title>
@@ -25,5 +24,6 @@ export default function handler(req){
 <style>body{margin:0;background:#121010;color:#f3ead8;font:700 18px system-ui;display:grid;place-items:center;height:100vh}</style>
 </head><body><p>${esc(title)}…</p>
 <script>location.replace("/#vs=" + ${JSON.stringify(d)});</script></body></html>`;
-  return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=3600" } });
-}
+  res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=3600" });
+  res.end(html);
+};

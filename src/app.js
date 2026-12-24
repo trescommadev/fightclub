@@ -656,7 +656,7 @@ function tintedThumb(src){
   return new Promise(res => {
     const img = new Image();
     img.onload = () => {
-      const W = 96, H = 128, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+      const W = 144, H = 192, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
       const x = cv.getContext("2d"), s = Math.max(W / img.width, H / img.height);
       x.drawImage(img, (W - img.width * s) / 2, (H - img.height * s) / 3, img.width * s, img.height * s);
       const d = x.getImageData(0, 0, W, H), p = d.data;

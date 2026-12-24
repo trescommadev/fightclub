@@ -1,8 +1,7 @@
-import { ImageResponse } from "@vercel/og";
-import { parse, when } from "./_challenge.js";
-export const config = { runtime: "edge" };
+const { ImageResponse } = require("@vercel/og");
+const { parse, when } = require("./_challenge.js");
 
-const h = (type, style, children) => ({ type, props: { style, children } });
+const h = (type, style, children) => ({ type, props: { style: { display: "flex", ...style }, children } });
 
 async function font(){
   try {
@@ -13,10 +12,10 @@ async function font(){
 }
 
 /* Link preview: the challenger's poster half vs an empty corner for the friend. */
-export default async function handler(req){
-  const url = new URL(req.url);
+module.exports = async (req, res) => {
+  const url = new URL(req.url, "https://x");
   let c;
-  try { c = parse(url.searchParams.get("d")); } catch { return new Response("Bad link", { status: 400 }); }
+  try { c = parse(url.searchParams.get("d")); } catch { res.statusCode = 400; return res.end("Bad link"); }
   const anton = await font();
   const F = anton ? "Anton" : "sans-serif";
   const name = String(c.n || "").toUpperCase().slice(0, 16);
@@ -41,6 +40,8 @@ export default async function handler(req){
       h("div", { color: "#e8b23a", fontSize: 30, marginTop: 10, display: "flex" }, `${when(c.t)} · ${String(c.p?.n || "")}`),
     ]),
   ]);
-  return new ImageResponse(tree, { width: 1200, height: 630, fonts: anton ? [{ name: "Anton", data: anton, weight: 400, style: "normal" }] : [],
-    headers: { "cache-control": "public, max-age=86400" } });
-}
+  const img = new ImageResponse(tree, { width: 1200, height: 630, fonts: anton ? [{ name: "Anton", data: anton, weight: 400, style: "normal" }] : [] });
+  const png = Buffer.from(await img.arrayBuffer());
+  res.writeHead(200, { "content-type": "image/png", "cache-control": "public, max-age=86400" });
+  res.end(png);
+};
