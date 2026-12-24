@@ -69,12 +69,6 @@ async function profile(u, b){
   if (b.kg !== undefined) { const kg = Math.round(+b.kg); need(kg >= 40 && kg <= 160, "Check your weight."); p.kg = kg; p.wc = classFor(kg); }
   const cmds = [];
   if (b.img) { cmds.push(["SET", "img:" + u.id, b64img(b.img, 400000)], ["SET", "thumb:" + u.id, b64img(b.thumb, 120000)]); p.v = (u.v || 1) + 1; }
-  if (b.email !== undefined || b.mail !== undefined) {
-    const pr = json(await cmd("GET", "priv:" + u.id)) || {};
-    if (b.email !== undefined) pr.email = clean(b.email, 120);
-    if (b.mail !== undefined) pr.mail = !!b.mail;
-    cmds.push(["SET", "priv:" + u.id, JSON.stringify(pr)]);
-  }
   const opps = (await myFights(u.id)).map(f => f.a === u.id ? f.b : f.a);
   await pipe([...cmds, ["SET", "u:" + u.id, JSON.stringify(p)], ["INCR", "ver:all"], ...bump(u.id, ...opps)]);
   return {};
@@ -170,16 +164,15 @@ async function chalTake(u, b){
 
 /* ---------- everything the app shows, in one call ---------- */
 async function sync(u){
-  const [ids, seen, fids, cids, priv, ver, verAll] = await pipe([["SMEMBERS", "users"], ["SMEMBERS", "seen:" + u.id], ["SMEMBERS", "fl:" + u.id],
-    ["SMEMBERS", "cl:" + u.id], ["GET", "priv:" + u.id], ["GET", "ver:" + u.id], ["GET", "ver:all"]]);
+  const [ids, seen, fids, cids, ver, verAll] = await pipe([["SMEMBERS", "users"], ["SMEMBERS", "seen:" + u.id], ["SMEMBERS", "fl:" + u.id],
+    ["SMEMBERS", "cl:" + u.id], ["GET", "ver:" + u.id], ["GET", "ver:all"]]);
   const fs = fids.length ? (await cmd("MGET", ...fids.map(i => "f:" + i))).map(json).filter(Boolean) : [];
   const cs = cids.length ? (await cmd("MGET", ...cids.map(i => "c:" + i))).map(json).filter(Boolean) : [];
   const per = fs.length ? await pipe(fs.flatMap(f => [["LRANGE", "m:" + f.id, 0, -1], ["GET", `rd:${f.id}:${u.id}`]])) : [];
   const people = (await profiles(ids)).filter(p => p.id !== u.id);
-  const pr = json(priv) || {};
   const who = x => x === u.id ? "me" : x === "sys" ? "sys" : "them";
   return {
-    me: { ...u, email: pr.email || "", mail: !!pr.mail }, members: ids.length, max: MAX, ver: +ver || 0, verAll: +verAll || 0,
+    me: u, members: ids.length, max: MAX, ver: +ver || 0, verAll: +verAll || 0,
     people, seen,
     fights: fs.map((f, i) => {
       const o = opp(f, u.id), msgs = per[i * 2].map(json).filter(Boolean), rd = +per[i * 2 + 1] || 0;

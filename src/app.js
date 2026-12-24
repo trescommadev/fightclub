@@ -835,7 +835,6 @@ function renderProfile(){
   const me = S.me;
   $("#profPreview").innerHTML = cardHTML(me).replace('class="card"', 'class="card mine"');
   $("#pName").value = me.name; $("#pAka").value = me.nick;
-  $("#pEmail").value = me.email || ""; $("#pMail").checked = !!me.mail;
   $("#pKg").value = me.kg; paintRange($("#pKg")); $("#pKgNum").textContent = me.kg; $("#pWc").textContent = CLASSES[me.wc].name.toUpperCase();
 }
 let savedT;
@@ -847,8 +846,6 @@ $("#pName").onchange = e => { if (e.target.value.trim()) saveProfile({ name: e.t
 $("#pAka").onchange = e => { if (e.target.value.trim()) saveProfile({ nick: e.target.value.trim() }); };
 $("#pKg").oninput = e => { const kg = +e.target.value; paintRange(e.target); $("#pKgNum").textContent = kg; $("#pWc").textContent = CLASSES[classFor(kg)].name.toUpperCase(); };
 $("#pKg").onchange = e => saveProfile({ kg: +e.target.value });
-$("#pEmail").onchange = e => { const v = e.target.value.trim(); if (v && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) return toast("That doesn't look like an e-mail address."); saveProfile({ email: v, mail: v ? true : S.me.mail }); };
-$("#pMail").onchange = e => { if (e.target.checked && !S.me.email) { e.target.checked = false; $("#pEmail").focus(); return toast("Add your e-mail first."); } saveProfile({ mail: e.target.checked }); };
 $("#profPhoto").onclick = async () => { openSheet("#sheetCam"); await startCam($("#camVideo2"), $("#camHint2")); };
 $("#shutter2").onclick = async () => { const d = snap($("#camVideo2")); if (d) { closeSheets(); saveProfile({ img: d, thumb: await tintedThumb(d) }, "New fight face saved."); } };
 $("#camCancel").onclick = closeSheets;
