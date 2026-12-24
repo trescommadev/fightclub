@@ -434,12 +434,12 @@ function fightPoster(f, opp){
   const head = `<div class="pres">FIGHTCLUB PRESENTS</div>
        <div class="vs-line" style="font-size:${Math.min(46, Math.round(470 / Math.max(a.length + b.length + 4, 8)))}px">${a} <i>VS</i> ${b}</div>`;
   const slots = `<div class="slots">
-         ${f.d.when ? `<button class="slot filled" data-act="time"><small>DATE</small>${fmtPosterDate(f.d.when)} · ${fmtTime(f.d.when)}</button>` : `<button class="slot" data-act="time">＋ Add time</button>`}
-         ${f.d.place ? `<button class="slot filled" data-act="place"><small>PLACE</small>${esc(f.d.place.name).toUpperCase()}</button>` : `<button class="slot" data-act="place">＋ Add place</button>`}
+         ${f.d.when ? `<button class="slot filled" data-act="time"><small>TID</small>${fmtPosterDate(f.d.when)} · ${fmtTime(f.d.when)}</button>` : `<button class="slot" data-act="time">＋ Tid</button>`}
+         ${f.d.place ? `<button class="slot filled" data-act="place"><small>STED</small>${esc(f.d.place.name).toUpperCase()}</button>` : `<button class="slot" data-act="place">＋ Sted</button>`}
        </div>`;
   const bill = booked ? `${head}<div class="details">🔒 ${sum(f.when, f.place)}</div>`
     : f.prop ? `${head}<div class="details">${f.prop.by === "me" ? "Your proposal" : esc(t.name) + "'s proposal"}: ${sum(f.prop.when, f.prop.place)}</div>`
-    : `${head}<div class="details">${sum(f.d.when, f.d.place)}</div>${slots}`;
+    : `${head}<div class="details">${f.d.when || f.d.place ? sum(f.d.when, f.d.place) : "Vælg tid og sted for jeres slåskamp"}</div>${slots}`;
   const corner = booked ? `<span class="tag booked">BOOKED</span>`
     : chal ? `<span class="tag tba">${f.sentAt ? "CHALLENGE SENT" : "OPEN CHALLENGE"}</span>`
     : `<span class="tag tba">TBA</span>`;
@@ -469,7 +469,7 @@ function footFor(f){
       <button class="cta" data-act="accept">Accept</button><button class="ghost" data-act="counter">New time</button><button class="ghost" data-act="decline">Reject</button></div></div>`;
   const ready = f.d.when && f.d.place;
   return `<div class="bout-foot">${f.declined ? `<div class="status bad">${n} rejected your last proposal. Try another time or place.</div>` : ""}
-      <div class="resp two"><button class="cta" data-act="send" ${ready ? "" : "disabled"}>${ready ? "Send proposal" : "Add time and place"}</button>${chatBtn(f)}</div></div>`;
+      <div class="resp two"><button class="cta" data-act="send" ${ready ? "" : "disabled"}>${ready ? "Send proposal" : "Tilføj tid og sted"}</button>${chatBtn(f)}</div></div>`;
 }
 
 function renderFights(){
