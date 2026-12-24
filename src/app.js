@@ -32,13 +32,13 @@ const SPOTS = [
 let TOKEN = localStorage.getItem("fc-token");
 const local = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch { return d; } };
 const fresh = () => ({ me: null, people: [], seen: [], fights: [], challenges: [], members: 0, ver: -1, verAll: -1,
-  want: local("fc-want", { g: ["f", "m"], wc: [] }), chal: local("fc-chal", null) });
+  chal: local("fc-chal", null) });
 let S = fresh();
 const drafts = local("fc-drafts", {});                 // fight id -> { when, place, counter }
 function save(){
   try {
     S.fights.forEach(f => { if (f.d && (f.d.when || f.d.place || f.d.counter)) drafts[f.id] = f.d; else delete drafts[f.id]; });
-    localStorage.setItem("fc-drafts", JSON.stringify(drafts)); localStorage.setItem("fc-want", JSON.stringify(S.want));
+    localStorage.setItem("fc-drafts", JSON.stringify(drafts));
     localStorage.setItem("fc-chal", JSON.stringify(S.chal || null));
   } catch {}
 }
@@ -266,7 +266,7 @@ function hidePasswords(){ document.querySelectorAll(".pw-wrap input").forEach(i 
    ========================================================= */
 function startApp(){
   $("#topbar").hidden = false; $("#nav").hidden = false;
-  renderDeck(); updateBadge(); paintFilterBtn(); show("vSwipe");
+  renderDeck(); updateBadge(); show("vSwipe");
   startPolling();
   setTimeout(showIncoming, 0);
 }
@@ -277,7 +277,6 @@ function show(view){
   if (view === "vProfile") renderProfile();
   if (view === "vChat") renderChatList();
   if (view === "vChallenge") openChallenge();
-  $("#fBtn").hidden = view !== "vSwipe";
 }
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => show(b.dataset.tab));
 
@@ -321,7 +320,7 @@ if (isOver()) selfDestruct(); else paintLimits();
    SWIPE
    ========================================================= */
 const unseen = () => S.people.filter(r => !S.seen.includes(r.id));
-const queue = () => unseen().filter(r => S.want.g.includes(genderOf(r)) && (!S.want.wc.length || S.want.wc.includes(r.wc)));
+const queue = unseen;                                   // everyone swipes on everyone
 function cardHTML(r, behind){
   const c = CLASSES[r.wc];
   return `<div class="card${behind ? " behind" : ""}" data-id="${r.id}">
@@ -341,11 +340,6 @@ function renderDeck(){
   requestAnimationFrame(measureDeck);
   const q = queue(), deck = $("#deck");
   $("#actions").style.visibility = q.length ? "visible" : "hidden";
-  if (!q.length && unseen().length) {
-    deck.innerHTML = `<div class="empty"><h2>NOBODY<br>MATCHES.</h2><p>No one left in the gym fits your fight filters.</p>
-      <button class="cta" style="width:auto;padding:14px 26px" onclick="openFilters()">Change filters</button></div>`;
-    return;
-  }
   if (!q.length) {
     deck.innerHTML = `<div class="empty"><h2>THAT'S THE<br>WHOLE GYM.</h2><p>You've seen everyone. Go set up your fights.</p>
       <button class="cta" style="width:auto;padding:14px 26px" onclick="show('vFights')">See my fights</button></div>`;
@@ -601,33 +595,6 @@ $("#chatList").onclick = e => { const r = e.target.closest(".crow"); if (r) open
 $("#chatSend").onclick = sendChat;
 $("#chatIn").onkeydown = e => { if (e.key === "Enter") sendChat(); };
 $("#chatBack").onclick = () => { $("#chat").hidden = true; chatF = null; renderChat.once = false; refresh(); };
-
-/* ---------- fight filters (who shows up in Swipe) ---------- */
-const genderOf = r => r.g === "f" ? "f" : "m";
-function openFilters(){
-  $("#fG").innerHTML = [["f", "Women"], ["m", "Men"]].map(([k, l]) => `<button data-g="${k}" class="${S.want.g.includes(k) ? "sel" : ""}">${l}</button>`).join("");
-  $("#fW").innerHTML = `<button data-w="any" class="${S.want.wc.length ? "" : "sel"}">Any</button>` +
-    CLASSES.map((c, i) => `<button data-w="${i}" class="${S.want.wc.includes(i) ? "sel" : ""}">${c.short}<small>${c.range}</small></button>`).join("");
-  openSheet("#sheetFilter");
-}
-$("#fG").onclick = e => {
-  const b = e.target.closest("button"); if (!b) return;
-  const g = b.dataset.g, on = S.want.g.includes(g);
-  if (on && S.want.g.length === 1) return toast("Pick at least one.");
-  S.want.g = on ? S.want.g.filter(x => x !== g) : [...S.want.g, g]; b.classList.toggle("sel", !on);
-};
-$("#fW").onclick = e => {
-  const b = e.target.closest("button"); if (!b) return;
-  if (b.dataset.w === "any") S.want.wc = [];
-  else { const i = +b.dataset.w; S.want.wc = S.want.wc.includes(i) ? S.want.wc.filter(x => x !== i) : [...S.want.wc, i]; }
-  document.querySelectorAll("#fW button").forEach(x => x.classList.toggle("sel", x.dataset.w === "any" ? !S.want.wc.length : S.want.wc.includes(+x.dataset.w)));
-};
-$("#fOk").onclick = () => { save(); closeSheets(); renderDeck(); paintFilterBtn(); };
-$("#fBtn").onclick = openFilters;
-function paintFilterBtn(){ const n = (S.want.g.length < 2 ? 1 : 0) + (S.want.wc.length ? 1 : 0); $("#fBtn").classList.toggle("active", !!n); }
-
-
-
 
 /* ---------- challenge a friend ---------- */
 function newChallenge(){ return { id: "draft", kind: "challenge", d: { when: null, place: null } }; }
