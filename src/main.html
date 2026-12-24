@@ -213,6 +213,11 @@
   .ctx-fp .fp .slots{display:none}
   .chat-who .ava{border:2px solid var(--red);padding:0;cursor:pointer}
   #boutOv{z-index:47}
+  .card-ov{position:fixed;inset:0;z-index:48;background:rgba(8,6,6,.88);display:flex;align-items:center;justify-content:center;padding:20px;animation:fadeIn .18s ease}
+  .card-ov[hidden]{display:none}
+  .card-ov-in{position:relative;width:min(var(--deckW,360px),100%);aspect-ratio:3/4;max-height:calc(100% - 40px);border-radius:18px;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.6)}
+  .card-ov-x{position:absolute;top:calc(14px + env(safe-area-inset-top));right:16px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:18px}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
   .bout-ov{flex:1;overflow:auto;padding:16px 16px 28px}
   .card.mine{cursor:default;touch-action:auto}
   .prof .preview{width:var(--deckW,354px)!important;height:var(--deckH,520px);aspect-ratio:auto;margin:4px -5px 14px!important;max-width:none}
@@ -547,6 +552,9 @@
     <div class="chat-bar"><input id="chatIn" placeholder="Talk some trash…" maxlength="300" autocomplete="off"><button id="chatSend" aria-label="Send">➤</button></div>
   </div>
 
+
+  <!-- their boxing card, opened from the chat avatar; tap anywhere to close -->
+  <div class="card-ov" id="cardOv" hidden><div class="card-ov-in" id="cardOvBody"></div><button class="card-ov-x" aria-label="Close">✕</button></div>
 
   <!-- your poster, opened from a chat: finish it here -->
   <div class="overlay" id="boutOv" hidden>

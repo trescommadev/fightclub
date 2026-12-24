@@ -534,6 +534,11 @@ $("#mail").onclick = () => { const m = $("#mail"); m.classList.remove("on"); con
 
 /* ---------- your poster, opened from a chat or the match screen: finish it here ---------- */
 let boutF = null;
+function openCard(r){
+  $("#cardOvBody").innerHTML = cardHTML(r).replace('class="card"', 'class="card mine"');
+  $("#cardOv").hidden = false;
+}
+$("#cardOv").onclick = () => { $("#cardOv").hidden = true; };
 function openBout(f){ boutF = f; renderBout(); $("#boutOv").hidden = false; }
 function renderBout(){
   const f = S.fights.find(x => x.id === boutF?.id); if (!f) { $("#boutOv").hidden = true; return; }
@@ -554,8 +559,8 @@ function sysText(m, f){
 }
 function openChat(f){
   chatF = f; f.unread = 0; refresh(); const t = byId(f.opp);
-  $("#chatWho").innerHTML = `<button class="ava" id="chatAva" aria-label="Open your poster">${poster(t, true)}</button><div><b>${esc(t.name)}</b><small>“${esc(t.nick)}”</small></div>`;
-  $("#chatAva").onclick = () => openBout(chatF);
+  $("#chatWho").innerHTML = `<button class="ava" id="chatAva" aria-label="Open their boxing card">${poster(t, true)}</button><div><b>${esc(t.name)}</b><small>“${esc(t.nick)}”</small></div>`;
+  $("#chatAva").onclick = () => openCard(t);
   renderCtx(); renderChat(); $("#chat").hidden = false;
   if (f.chat.length) api("act", { fid: f.id, act: "read" }, true).catch(() => {});
 }
