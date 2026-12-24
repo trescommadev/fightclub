@@ -1190,7 +1190,7 @@ function renderFights(){
   $("#cAll").textContent = all.length; $("#cTba").textContent = tba.length; $("#cBooked").textContent = booked.length;
   document.querySelectorAll("#filters button").forEach(b => b.classList.toggle("on", b.dataset.f === filter));
   const list = filter === "tba" ? tba : filter === "booked" ? booked : all;
-  if (!all.length) { $("#fightList").innerHTML = `<div class="nothing">no fights.<br>Er du en kylling eller hvad</div>`; return; }
+  if (!all.length) { $("#fightList").innerHTML = `<div class="nothing">Dine fights vises her</div>`; return; }
   if (!list.length) { $("#fightList").innerHTML = `<div class="nothing">${filter === "booked" ? "Nothing booked yet. Agree on a time and a place first." : "Every fight is booked. Nice."}</div>`; return; }
   $("#fightList").innerHTML = list.map(f => `<div class="bout" data-id="${f.id}">${fightPoster(f)}${footFor(f)}</div>`).join("");
 }
