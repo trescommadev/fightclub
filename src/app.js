@@ -241,6 +241,8 @@ function show(view){
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === view));
   if (view === "vFights") renderFights();
   if (view === "vProfile") renderProfile();
+  if (view === "vChat") renderChatList();
+  if (view === "vChallenge") openChallenge();
   $("#fBtn").hidden = view !== "vSwipe";
 }
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => show(b.dataset.tab));
@@ -452,9 +454,7 @@ function renderFights(){
   $("#cAll").textContent = all.length; $("#cTba").textContent = tba.length; $("#cBooked").textContent = booked.length;
   document.querySelectorAll("#filters button").forEach(b => b.classList.toggle("on", b.dataset.f === filter));
   const list = filter === "tba" ? tba : filter === "booked" ? booked : all;
-  const chals = filter === "booked" ? "" : S.challenges.map(c => `<div class="bout chal" data-cid="${c.id}">${fightPoster(c, { name: "???", nick: "" })}
-      <div class="bout-foot"><div class="status">Challenge sent ${new Date(c.sentAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}. Waiting for your friend <span class="dots3"><i></i><i></i><i></i></span></div>
-      <div class="resp two"><button class="ghost" data-act="reshare">🔗 Share link again</button><button class="ghost" data-act="withdraw">Withdraw</button></div></div></div>`).join("");
+  const chals = "";
   if (!all.length && !chals) { $("#fightList").innerHTML = `<div class="nothing">No fights yet.<br>Swipe right on someone, or challenge a friend.</div>`; return; }
   if (!list.length && !chals) { $("#fightList").innerHTML = `<div class="nothing">${filter === "booked" ? "Nothing booked yet. Agree on a time and a place first." : "Every fight is booked. Nice."}</div>`; return; }
   $("#fightList").innerHTML = chals + list.map(f => `<div class="bout" data-id="${f.id}">${fightPoster(f)}${footFor(f)}</div>`).join("");
@@ -462,12 +462,6 @@ function renderFights(){
 $("#fightList").onclick = e => {
   const act = e.target.closest("[data-act]"); if (!act) return;
   const box = act.closest(".bout");
-  if (box.dataset.cid) {
-    const c = S.challenges.find(x => x.id === box.dataset.cid);
-    if (act.dataset.act === "reshare") shareChallenge(c);
-    if (act.dataset.act === "withdraw") { S.challenges = S.challenges.filter(x => x !== c); save(); renderFights(); toast("Challenge withdrawn."); }
-    return;
-  }
   const f = S.fights.find(x => x.id === box.dataset.id), a = act.dataset.act;
   if (a === "time") openTime(f);
   if (a === "place") openPlace(f);
@@ -537,7 +531,7 @@ function scheduleHello(f){
     save(); refresh();
   }, 4000 + Math.random() * 2000);
 }
-function refresh(){ updateBadge(); if ($("#vFights").classList.contains("on")) renderFights(); if (!$("#chal").hidden) renderChallenge(); }
+function refresh(){ updateBadge(); if ($("#vFights").classList.contains("on")) renderFights(); if ($("#vChallenge").classList.contains("on")) renderChallenge(); if ($("#vChat").classList.contains("on")) renderChatList(); }
 
 /* Who has put the fight in their calendar, shown just above the button. */
 function calLine(f){
@@ -557,7 +551,8 @@ function scheduleTheirCal(f){
     live.calThem = true; save(); refresh();
   }, 3500 + Math.random() * 3000);
 }
-function updateBadge(){ const n = S.fights.filter(needsMe).length; $("#badge").hidden = !n; $("#badge").textContent = n; }
+function updateBadge(){ const n = S.fights.filter(needsMe).length; $("#badge").hidden = !n; $("#badge").textContent = n;
+  const u = S.fights.reduce((s, f) => s + (f.unread || 0), 0); $("#chatBadge").hidden = !u; $("#chatBadge").textContent = u; }
 
 /* ---------- e-mail notifications (simulated: shown as a mail preview, nothing is sent) ---------- */
 let mailT;
@@ -595,9 +590,20 @@ function sendChat(){
     save();
   }, 1800 + Math.random() * 1200);
 }
+function renderChatList(){
+  const fs = S.fights.filter(f => isBooked(f) && f.chat).sort((x, y) => ((y.chat.at(-1) || {}).t || 0) - ((x.chat.at(-1) || {}).t || 0));
+  $("#chatList").innerHTML = fs.length ? fs.map(f => {
+    const t = byId(f.opp), last = f.chat.filter(m => m.by !== "sys").at(-1);
+    return `<button class="crow ${f.unread ? "new" : ""}" data-id="${f.id}"><div class="ava">${poster(t, true)}</div>
+      <div class="mid"><b>${esc(t.name)} <span style="color:var(--paper-dim);font-weight:600;font-size:13px">“${esc(t.nick)}”</span></b>
+      <small>${last ? (last.by === "me" ? "You: " : "") + esc(last.text) : "🔒 " + sum(f.when, f.place)}</small></div>
+      ${f.unread ? `<span class="unread">${f.unread}</span>` : ""}</button>`;
+  }).join("") : `<div class="nothing">No chats yet.<br>Agree on a time and a place for a fight, and the chat opens.</div>`;
+}
+$("#chatList").onclick = e => { const r = e.target.closest(".crow"); if (r) openChat(S.fights.find(f => f.id === r.dataset.id)); };
 $("#chatSend").onclick = sendChat;
 $("#chatIn").onkeydown = e => { if (e.key === "Enter") sendChat(); };
-$("#chatBack").onclick = () => { $("#chat").hidden = true; chatF = null; };
+$("#chatBack").onclick = () => { $("#chat").hidden = true; chatF = null; refresh(); };
 
 /* ---------- fight filters (who shows up in Swipe) ---------- */
 const genderOf = r => r.img && r.img.startsWith("Females/") ? "f" : "m";
@@ -628,17 +634,18 @@ function paintFilterBtn(){ const n = (S.want.g.length < 2 ? 1 : 0) + (S.want.wc.
 
 /* ---------- challenge a friend ---------- */
 function newChallenge(){ return { id: "c" + Date.now(), kind: "challenge", d: { when: null, place: null } }; }
-function openChallenge(){ S.chal = S.chal && !S.chal.sentAt ? S.chal : newChallenge(); renderChallenge(); $("#chal").hidden = false; }
+function openChallenge(){ S.chal = S.chal && !S.chal.sentAt ? S.chal : newChallenge(); renderChallenge(); }
 function renderChallenge(){
   const c = S.chal, ready = c.d.when && c.d.place;
   $("#chalBody").innerHTML = `<div class="bout chal">${fightPoster(c, { name: "???", nick: "" })}</div>
     <p class="chal-sub">Your poster, with an empty corner for your friend. Pick a time and a place, then send the link.</p>
     <button class="cta" id="chalSend" ${ready ? "" : "disabled"}>${ready ? "🔗 Send challenge link" : "Add a time and a place first"}</button>`;
+  renderSent();
   $("#chalSend").onclick = async () => {
     $("#chalSend").disabled = true;
     c.sentAt = Date.now(); c.when = c.d.when; c.place = c.d.place; c.url = await challengeUrl(c);
     S.challenges.unshift(c); S.chal = null; save();
-    $("#chal").hidden = true; filter = "all"; show("vFights"); shareChallenge(c);
+    openChallenge(); $("#vChallenge .list").scrollTop = 0; shareChallenge(c);
   };
 }
 $("#chalBody").onclick = e => {
@@ -646,8 +653,17 @@ $("#chalBody").onclick = e => {
   if (act.dataset.act === "time") openTime(S.chal);
   if (act.dataset.act === "place") openPlace(S.chal);
 };
-$("#chalBack").onclick = () => { $("#chal").hidden = true; };
-$("#chalBtn").onclick = openChallenge;
+function renderSent(){
+  $("#chalSent").innerHTML = S.challenges.length ? `<div class="sec-h">SENT CHALLENGES</div>` + S.challenges.map(c => `<div class="bout chal" data-cid="${c.id}">${fightPoster(c, { name: "???", nick: "" })}
+      <div class="bout-foot"><div class="status">Challenge sent ${new Date(c.sentAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}. Waiting for your friend <span class="dots3"><i></i><i></i><i></i></span></div>
+      <div class="resp two"><button class="ghost" data-act="reshare">🔗 Share link again</button><button class="ghost" data-act="withdraw">Withdraw</button></div></div></div>`).join("") : "";
+}
+$("#chalSent").onclick = e => {
+  const act = e.target.closest("[data-act]"); if (!act) return;
+  const c = S.challenges.find(x => x.id === act.closest(".bout").dataset.cid);
+  if (act.dataset.act === "reshare") shareChallenge(c);
+  if (act.dataset.act === "withdraw") { S.challenges = S.challenges.filter(x => x !== c); save(); renderSent(); toast("Challenge withdrawn."); }
+};
 
 const b64u = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unb64u = s => decodeURIComponent(escape(atob(s.replace(/-/g, "+").replace(/_/g, "/"))));
@@ -855,7 +871,7 @@ function resetAll(){
   localStorage.removeItem(KEY); location.reload();
 }
 document.addEventListener("keydown", e => {
-  if (!$("#ob").hidden || !$("#login").hidden || !$("#chat").hidden || !$("#chal").hidden || !$("#invite").hidden || document.querySelector(".sheet.on") || e.target.matches("input")) return;
+  if (!$("#ob").hidden || !$("#login").hidden || !$("#chat").hidden || !$("#invite").hidden || document.querySelector(".sheet.on") || e.target.matches("input")) return;
   if ($("#match").classList.contains("on")) { if (e.key === "Escape") $("#match").classList.remove("on"); return; }
   if (!$("#vSwipe").classList.contains("on")) return;
   if (e.key === "ArrowRight") decide(true);
