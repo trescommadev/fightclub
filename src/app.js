@@ -294,7 +294,7 @@ function cardHTML(r, behind){
     ${poster(r)}<div class="shade"></div>
     <div class="wc-band">${c.short}<small>${c.range}</small></div>
     <div class="stamp fight">FIGHT</div><div class="stamp duck">DUCK</div>
-    <div class="info"><div class="name">${r.name.toUpperCase()}</div><div class="aka">a.k.a. “${r.nick}”</div></div>
+    <div class="info"><div class="name">${esc(r.name).toUpperCase()}</div><div class="aka">a.k.a. “${esc(r.nick)}”</div></div>
   </div>`;
 }
 function measureDeck(){
@@ -845,8 +845,7 @@ function ics(f){
    ========================================================= */
 function renderProfile(){
   const me = S.me;
-  $("#profPreview").innerHTML = `<div class="wc-band">${CLASSES[me.wc].short}<small>${CLASSES[me.wc].range}</small></div>` + poster(me) +
-    `<div class="card" style="position:absolute;inset:auto 0 0 0;background:none;box-shadow:none;cursor:default"><div class="info"><div class="name">${esc(me.name).toUpperCase()}</div><div class="aka">a.k.a. “${esc(me.nick)}”</div></div></div>`;
+  $("#profPreview").innerHTML = cardHTML(me).replace('class="card"', 'class="card mine"');
   $("#pName").value = me.name; $("#pAka").value = me.nick;
   $("#pEmail").value = me.email || ""; $("#pMail").checked = !!me.mail;
   $("#pKg").value = me.kg; paintRange($("#pKg")); $("#pKgNum").textContent = me.kg; $("#pWc").textContent = CLASSES[me.wc].name.toUpperCase();
