@@ -14,39 +14,6 @@ const CLASSES = [
 ];
 const classFor = kg => CLASSES.findIndex(c => kg <= c.max);
 
-/* Photos load from the Females/ and Males/ folders next to this file. wc = index in CLASSES */
-const ROSTER = [
-  { id:"julia",    nick:"The Jab",           name:"Julia",    img:"Females/Julia.png",    wc:1 },
-  { id:"rafaela",  nick:"Red Fury",          name:"Rafaela",  img:"Females/Rafaela.jpg",  wc:2 },
-  { id:"anna",     nick:"Rookie Riot",       name:"Anna",     img:"Females/anna.jpg",     wc:3 },
-  { id:"emma",     nick:"Lefty Lightning",   name:"Emma",     img:"Females/emma.jpg",     wc:2 },
-  { id:"isabella", nick:"The Counter",       name:"Isabella", img:"Females/isabella.jpg", wc:3 },
-  { id:"katrine",  nick:"Queen of Pain",     name:"Katrine",  img:"Females/katrine.jpg",  wc:4 },
-  { id:"luna",     nick:"Lunatic",           name:"Luna",     img:"Females/luna.jpg",     wc:1 },
-  { id:"maine",    nick:"Ghost Feet",        name:"Maine",    img:"Females/maine.jpg",    wc:2 },
-  { id:"maria",    nick:"Baby Face",         name:"Maria",    img:"Females/maria.jpg",    wc:0 },
-  { id:"sarah",    nick:"Long Arm Law",      name:"Sarah",    img:"Females/sarah.png",    wc:3 },
-  { id:"simone",   nick:"No Reverse",        name:"Simone",   img:"Females/simone.jpg",   wc:4 },
-  { id:"sofia",    nick:"Wall-in-Training",  name:"Sofia",    img:"Females/sofia.jpg",    wc:2 },
-  { id:"stella",   nick:"Star Killer",       name:"Stella",   img:"Females/stella.jpg",   wc:3 },
-  { id:"xenia",    nick:"Xtra Rounds",       name:"Xenia",    img:"Females/xenia.jpg",    wc:4 },
-  { id:"alex",     nick:"Body Bag",          name:"Alex",     img:"Males/alex.jpg",       wc:5 },
-  { id:"august",   nick:"The Tower",         name:"August",   img:"Males/august.jpg",     wc:6 },
-  { id:"ayman",    nick:"Iron Ayman",        name:"Ayman",    img:"Males/ayman.jpg",      wc:4 },
-  { id:"daniel",   nick:"Gentle Giant",      name:"Daniel",   img:"Males/daniel.png",     wc:7 },
-  { id:"dennis",   nick:"The Menace",        name:"Dennis",   img:"Males/dennis.jpg",     wc:5 },
-  { id:"gustaf",   nick:"Thor's Hammer",     name:"Gustaf",   img:"Males/gustaf.jpg",     wc:8 },
-  { id:"ingmario", nick:"Forward Only",      name:"Ingmario", img:"Males/ingmario.jpg",   wc:6 },
-  { id:"jakob",    nick:"Fresh Meat",        name:"Jakob",    img:"Males/jakob.jpg",      wc:4 },
-  { id:"joachim",  nick:"Old School",        name:"Joachim",  img:"Males/joachim.jpg",    wc:7 },
-  { id:"mads",     nick:"Mad Dog",           name:"Mads",     img:"Males/mads.png",       wc:6 },
-  { id:"patrick",  nick:"The Professor",     name:"Patrick",  img:"Males/patrick.jpeg",   wc:5 },
-  { id:"pries",    nick:"The Fridge",        name:"Pries",    img:"Males/pries.jpg",      wc:8 },
-  { id:"soren",    nick:"Ice Viking",        name:"Søren",    img:"Males/søren.jpg",      wc:5 },
-  { id:"viktor",   nick:"Liver King",        name:"Viktor",   img:"Males/viktor.jpg",     wc:6 },
-];
-
-
 const SPOTS = [
   { name: "Fælledparken",           lat: 55.7002, lng: 12.5717 },
   { name: "Islands Brygge",         lat: 55.6655, lng: 12.5776 },
@@ -58,28 +25,100 @@ const SPOTS = [
   { name: "Refshaleøen",            lat: 55.6935, lng: 12.6110 },
 ];
 
+
 /* =========================================================
-   STATE (persists in this browser)
+   STATE: lives on the server. This browser keeps your login, your filters and unsent drafts.
    ========================================================= */
-const KEY = "fightclub-proto-v3";
-const fresh = () => ({ me: null, swiped: {}, fights: [] });
-let S = load() || fresh();
-function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){ toast("Couldn't save. Your photo may be too big."); } }
-function load(){ try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }
+let TOKEN = localStorage.getItem("fc-token");
+const local = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch { return d; } };
+const fresh = () => ({ me: null, people: [], seen: [], fights: [], challenges: [], members: 0, ver: -1, verAll: -1,
+  want: local("fc-want", { g: ["f", "m"], wc: [] }), chal: local("fc-chal", null) });
+let S = fresh();
+const drafts = local("fc-drafts", {});                 // fight id -> { when, place, counter }
+function save(){
+  try {
+    S.fights.forEach(f => { if (f.d && (f.d.when || f.d.place || f.d.counter)) drafts[f.id] = f.d; else delete drafts[f.id]; });
+    localStorage.setItem("fc-drafts", JSON.stringify(drafts)); localStorage.setItem("fc-want", JSON.stringify(S.want));
+    localStorage.setItem("fc-chal", JSON.stringify(S.chal || null));
+  } catch {}
+}
+function setToken(t){ TOKEN = t; if (t) localStorage.setItem("fc-token", t); else localStorage.removeItem("fc-token"); }
 
 const $ = s => document.querySelector(s);
-const src = p => p.startsWith("data:") ? p : encodeURI(p);
-const byId = id => id === "me" ? S.me : ROSTER.find(r => r.id === id) || (S.guests || {})[id];
+const src = p => p.startsWith("data:") || p.startsWith("/") ? p : encodeURI(p);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
 function hash(str){ let h = 2166136261; for (const c of String(str)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
-/* About 2 in 3 swipe right on you. */
-const likesBack = id => hash(id + "→" + (S.me?.name || "")) % 3 !== 0;
+const withImg = p => ({ ...p, img: `/img/${p.id}?v=${p.v || 1}` });
+const GONE = id => ({ id, name: "Gone", nick: "left the club", wc: 0, img: null });
+const byId = id => id === S.me?.id ? S.me : S.people.find(p => p.id === id) || GONE(id);
 
+/* ---------- talking to the server ---------- */
+async function api(op, body, quiet){
+  let r, j = {};
+  try {
+    r = await fetch(`/api/app?op=${op}`, { method: op === "stats" ? "GET" : "POST", headers: { "content-type": "application/json", "x-token": TOKEN || "" }, body: op === "stats" ? undefined : JSON.stringify(body || {}) });
+    j = await r.json().catch(() => ({}));
+  } catch { if (!quiet) toast("No connection. Check your internet and try again."); throw new Error("offline"); }
+  if (r.status === 410 || j.over) { selfDestruct(); throw new Error("over"); }
+  if (r.status === 401 && TOKEN) { setToken(null); clearInterval(pollT); showLogin(); }
+  if (!r.ok) { if (!quiet) toast(j.error || "Something went wrong. Try again."); throw new Error(j.error || r.status); }
+  return j;
+}
+async function stats(){ try { const s = await api("stats", null, true); S.members = s.members; } catch {} paintLimits(); return S.members; }
+
+/* Pull everything, then tell you what changed since last time. */
+const myMatches = new Set();
+let syncing = null;
+async function sync(first){
+  while (syncing) await syncing.catch(() => {});      // a check already running may predate your last action: wait, then pull again
+  syncing = (async () => {
+    const r = await api("sync", null, true);
+    const before = new Map(S.fights.map(f => [f.id, f])), hadData = S.ver >= 0 && !first;
+    S.me = withImg(r.me); S.people = r.people.map(withImg); S.seen = r.seen; S.members = r.members; S.ver = r.ver; S.verAll = r.verAll;
+    S.challenges = r.challenges.map(c => ({ ...c, kind: "challenge", d: { when: c.when, place: c.place }, url: `${location.origin}/vs/${c.id}` }));
+    S.fights = r.fights.map(f => {
+      const d = drafts[f.id] || { when: null, place: null };
+      if (d.counter && !(f.prop && f.prop.by === "them")) delete d.counter;
+      return { ...f, d, prop: d.counter ? null : f.prop, theirs: d.counter ? f.prop : null };
+    });
+    if (chatF) { const live = S.fights.find(f => f.id === chatF.id); if (live) { chatF = live; live.unread = 0; } }
+    if (hadData) S.fights.forEach(f => {
+      const p = before.get(f.id), t = byId(f.opp);
+      if (!p) { if (!myMatches.has(f.id)) showMatch(f); return; }
+      if (f.booked && !p.booked) return notify(t, `It's on: ${sum(f.when, f.place)}. Add it to your calendar.`);
+      if (f.prop && f.prop.by === "them" && (!p.prop || p.prop.by !== "them" || p.prop.when !== f.prop.when || p.prop.place.name !== f.prop.place.name))
+        return notify(t, `Proposes ${sum(f.prop.when, f.prop.place)}. Accept, reject or pick a new time.`);
+      if (f.declined && !p.declined) return notify(t, "Rejected your proposal. Try another time or place.");
+      const fresh = f.chat.slice(p.chat.length).filter(m => m.by === "them");
+      if (fresh.length && chatF?.id !== f.id) notify(t, "💬 " + esc(fresh.at(-1).text), false, true);
+    });
+    save(); refresh(); if (chatF && !$("#chat").hidden) { renderChat(); if (chatF.unread !== undefined) api("act", { fid: chatF.id, act: "read" }, true).catch(() => {}); }
+    paintLimits();
+  })().finally(() => { syncing = null; });
+  return syncing;
+}
+/* Check for news every few seconds (faster while a chat is open); only pull everything when something changed. */
+let pollT;
+function startPolling(){
+  clearInterval(pollT);
+  pollT = setInterval(async () => {
+    if (document.hidden || !TOKEN || !S.me) return;
+    if (!$("#chat").hidden || Date.now() - lastFull > 4000) {
+      lastFull = Date.now();
+      try { const v = await api("ping", null, true); if (v.ver !== S.ver || v.verAll !== S.verAll) await sync(); } catch {}
+    }
+  }, 2000);
+}
+let lastFull = 0;
+document.addEventListener("visibilitychange", () => { if (!document.hidden && TOKEN && S.me) sync().catch(() => {}); });
+async function act(f, a, extra){
+  try { await api("act", { fid: f.id, act: a, ...extra }); await sync(); return true; } catch { return false; }
+}
 /* =========================================================
    POSTER treatment (cards)
    ========================================================= */
 const PALETTES = ["ember", "crimson", "steel"];
-const palette = r => r.id === "me" ? "crimson" : r.guest ? "crimson" : PALETTES[Math.max(0, ROSTER.indexOf(r)) % 3];
+const palette = r => !r.id || r.id === S.me?.id || r.id === "me" ? "crimson" : PALETTES[hash(r.id) % 3];
 function poster(r, small, typing){
   const n = esc(r.name || "YOU").toUpperCase();
   const fit = small ? Math.min(42, 210 / n.length) : Math.min(110, 470 / Math.max(n.length, 3));
@@ -131,10 +170,11 @@ function snap(video){
    ========================================================= */
 const STEPS = ["name", "password", "photo", "gender", "weight"];
 let step = 0;
-const draft = { id: "me", name: "", img: "", gender: "", kg: 72, wc: 5, nick: "", pw: "" };
+const draft = { id: "", name: "", img: "", gender: "", kg: 72, wc: 5, nick: "", pw: "" };
 
-function startOnboarding(){
+async function startOnboarding(){
   if (isOver()) return selfDestruct();
+  await stats();
   if (memberCount() >= MAX_MEMBERS) return clubFull();
   $("#spotNo").textContent = `YOU'RE TAKING SPOT #${memberCount() + 1} OF ${MAX_MEMBERS}`;
   $("#ob").hidden = false; $("#topbar").hidden = true; $("#nav").hidden = true;
@@ -159,11 +199,6 @@ function nameStepOk(){ const ok = !!(draft.name && draft.nick); document.querySe
 $("#inName").oninput = e => { draft.name = e.target.value.trim(); nameStepOk(); };
 $("#inAka").oninput = e => { draft.nick = e.target.value.trim(); nameStepOk(); };
 $("#inAka").onkeydown = e => { if (e.key === "Enter" && nameStepOk()) goStep(step + 1); };
-/* Prototype only: the password is hashed and kept in this browser, so it works on this device only. */
-async function pwHash(pw){
-  if (window.crypto?.subtle) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("fightclub:" + pw)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); }
-  return "fnv" + hash("fightclub:" + pw);
-}
 $("#inPw").oninput = e => { e.target.closest(".step").querySelector("[data-next]").disabled = e.target.value.length < 4; };
 $("#inPw").onkeydown = e => { if (e.key === "Enter" && e.target.value.length >= 4) goStep(step + 1); };
 $("#inName").onkeydown = e => { if (e.key === "Enter") $("#inAka").focus(); };
@@ -198,10 +233,14 @@ function setKg(kg){
 $("#kg").oninput = e => setKg(e.target.value);
 
 $("#obDone").onclick = async () => {
-  draft.pw = await pwHash($("#inPw").value);
-  S = { me: { ...draft }, swiped: {}, fights: [] }; save(); sessionStorage.setItem("fc-in", "1");
-  $("#ob").hidden = true; paintLimits(); startApp();
-  toast(`Welcome to the club, ${draft.nick}.`);
+  const btn = $("#obDone"); btn.disabled = true; btn.textContent = "Stepping in…";
+  try {
+    const thumb = await tintedThumb(draft.img);
+    const r = await api("signup", { name: draft.name, nick: draft.nick, pw: $("#inPw").value, g: draft.gender === "woman" ? "f" : "m", kg: draft.kg, img: draft.img, thumb });
+    setToken(r.token); await sync(true);
+    $("#ob").hidden = true; paintLimits(); startApp();
+    toast(`Welcome to the club, ${draft.nick}.`);
+  } catch (e) {} finally { btn.disabled = false; btn.textContent = "Enter the club"; }
 };
 
 
@@ -226,15 +265,10 @@ function hidePasswords(){ document.querySelectorAll(".pw-wrap input").forEach(i 
    APP SHELL
    ========================================================= */
 function startApp(){
-  migrate(); save();
   $("#topbar").hidden = false; $("#nav").hidden = false;
   renderDeck(); updateBadge(); paintFilterBtn(); show("vSwipe");
+  startPolling();
   setTimeout(showIncoming, 0);
-  S.fights.forEach(f => {
-    if (f.booked) { if (!f.calThem) scheduleTheirCal(f); }
-    else if (f.prop && f.prop.by === "me") scheduleResponse(f);
-    else scheduleTheirFirst(f);
-  });
 }
 function show(view){
   document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === view));
@@ -252,16 +286,15 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => show(b.da
    ========================================================= */
 const MAX_MEMBERS = 100;
 const CLOSES = new Date(2027, 0, 1, 10, 0, 0).getTime();    // 1 January 2027, 10:00 local time
-/* Prototype: the members are the boxers in this file plus you. A real launch counts sign-ups on the server. */
-const memberCount = () => ROSTER.length + (S.me ? 1 : 0);
+const memberCount = () => S.members || 0;
 const isOver = () => Date.now() >= CLOSES;
 const pad2 = n => String(n).padStart(2, "0");
 function leftParts(){ const ms = Math.max(0, CLOSES - Date.now()); return { d: Math.floor(ms / 86400000), h: Math.floor(ms / 3600000) % 24, m: Math.floor(ms / 60000) % 60, s: Math.floor(ms / 1000) % 60 }; }
 function leftText(){ const p = leftParts(); return `${pad2(p.d)}:${pad2(p.h)}:${pad2(p.m)}:${pad2(p.s)}`; }   // DD:HH:MM:SS
 function selfDestruct(){
   /* Wipe everything this app stored: profile, photo, password, fights, chats. */
-  try { localStorage.removeItem(KEY); localStorage.removeItem("fc-incoming"); sessionStorage.clear(); } catch {}
-  S = fresh();
+  try { localStorage.clear(); sessionStorage.clear(); } catch {}
+  TOKEN = null; S = fresh(); clearInterval(pollT);
   document.querySelectorAll(".sheet.on").forEach(s => s.classList.remove("on")); $("#scrim").classList.remove("on");
   $("#endBody").innerHTML = `<div class="kicker">1 JANUARY 2027 · 10:00</div><h1>FIGHTCLUB<br><span>IS OVER.</span></h1>
     <p>The club has closed for good.<br>Every profile, photo, fight and chat has been deleted.</p><p>Thanks for stepping in. 🥊</p>`;
@@ -287,7 +320,7 @@ if (isOver()) selfDestruct(); else paintLimits();
 /* =========================================================
    SWIPE
    ========================================================= */
-const unseen = () => ROSTER.filter(r => !(r.id in S.swiped));
+const unseen = () => S.people.filter(r => !S.seen.includes(r.id));
 const queue = () => unseen().filter(r => S.want.g.includes(genderOf(r)) && (!S.want.wc.length || S.want.wc.includes(r.wc)));
 function cardHTML(r, behind){
   const c = CLASSES[r.wc];
@@ -345,13 +378,12 @@ function decide(right){
   card.querySelector(right ? ".stamp.fight" : ".stamp.duck").style.opacity = 1;
   card.style.transition = "transform .35s ease-in";
   card.style.transform = `translate(${right ? 520 : -520}px,40px) rotate(${right ? 28 : -28}deg)`;
-  S.swiped[id] = right ? "fight" : "duck";
-  let match = null;
-  if (right && likesBack(id)) { match = { id: "f" + Date.now(), opp: id, d: { when: null, place: null }, matchedAt: Date.now() }; S.fights.unshift(match); scheduleTheirFirst(match); }
-  save();
-  setTimeout(() => {
-    busy = false; renderDeck(); updateBadge();
-    if (match) { showMatch(match); notify(byId(id), "It's a fight! Agree on a time and a place.", true); }
+  S.seen.push(id);
+  const sent = api("swipe", { to: id, right }).catch(() => null);
+  setTimeout(async () => {
+    busy = false; renderDeck();
+    const r = await sent;
+    if (r && r.match) { myMatches.add(r.match); await sync(); const f = S.fights.find(x => x.id === r.match); if (f) showMatch(f); }
     else if (right) toast(`Gloves sent to ${byId(id).name}. It's a fight if they swipe right too.`);
   }, 330);
 }
@@ -364,13 +396,14 @@ function showMatch(f){
     <div class="faceoff">
       <figure><div class="fo">${poster(me, true)}</div><figcaption>${esc(me.name).toUpperCase()}<small>“${esc(me.nick)}”</small></figcaption></figure>
       <div class="v">VS</div>
-      <figure><div class="fo">${poster(them, true)}</div><figcaption>${them.name.toUpperCase()}<small>“${them.nick}”</small></figcaption></figure>
+      <figure><div class="fo">${poster(them, true)}</div><figcaption>${esc(them.name).toUpperCase()}<small>“${esc(them.nick)}”</small></figcaption></figure>
     </div>
     <p>I vil begge gerne slås. Nu skal I vælge tid og sted</p>
-    <div class="btns"><button class="cta" id="mGo">Pick time and date</button><button class="ghost" id="mKeep">Keep swiping</button></div>`;
+    <div class="btns"><button class="cta" id="mGo">Pick time and date</button><button class="ghost" id="mChat">💬 Chat</button><button class="ghost" id="mKeep">Keep swiping</button></div>`;
   m.classList.add("on");
   $("#mKeep").onclick = () => m.classList.remove("on");
-  $("#mGo").onclick = () => { m.classList.remove("on"); filter = "all"; show("vFights"); };
+  $("#mChat").onclick = () => { m.classList.remove("on"); openChat(f); };
+  $("#mGo").onclick = () => { m.classList.remove("on"); openBout(f); };
 }
 
 /* =========================================================
@@ -384,24 +417,13 @@ const fmtDay = t => new Date(t).toLocaleDateString(undefined, { weekday: "short"
 const fmtTime = t => new Date(t).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 
 /* ---------- the fight-match flow, like a calendar invite ----------
-   f.d     = your draft time/place (the slots on the poster)
-   f.prop  = the proposal on the table: { when, place, by: "me" | "them" }
-   f.booked = both accepted; f.when / f.place then hold the agreed time and place, and the chat opens. */
+   f.d      = your draft time/place (the slots on the poster), kept in this browser until you send it
+   f.prop   = the proposal on the table: { when, place, by: "me" | "them" }
+   f.booked = both accepted; f.when / f.place then hold the agreed time and place.
+   The chat opens as soon as you both said fight. */
 const isBooked = f => !!f.booked;
 const needsMe = f => !f.booked && (!f.prop || f.prop.by === "them");
 const sum = (when, place) => `${when ? fmtDay(when) + " · " + fmtTime(when) : "Date TBA · Time TBA"} · ${place ? esc(place.name) : "Place TBA"}`;
-function migrate(){
-  (S.fights || []).forEach(f => {
-    if (f.d) return;
-    f.d = { when: null, place: null };
-    if (f.status === "accepted" && f.when && f.place) f.booked = true;
-    else if (f.status === "pending" && f.when && f.place) { f.prop = { when: f.when, place: f.place, by: "me" }; f.d = { when: f.when, place: f.place }; f.rounds = 1; }
-    else f.d = { when: f.when || null, place: f.place || null };
-    if (f.booked && !f.chat) f.chat = [{ by: "sys", text: `You both agreed: ${sum(f.when, f.place)}. Say hi.`, t: Date.now() }];
-  });
-  S.challenges = S.challenges || []; S.guests = S.guests || {};
-  S.want = S.want || { g: ["f", "m"], wc: [] };
-}
 
 function fightPoster(f, opp){
   const me = S.me, t = opp || byId(f.opp);
@@ -436,18 +458,18 @@ function fightPoster(f, opp){
 }
 
 /* Under each poster: what happens next */
+const chatBtn = f => `<button class="ghost chat-btn" data-act="chat">💬 Chat${f.unread ? `<b class="unread">${f.unread}</b>` : ""}</button>`;
 function footFor(f){
   const t = byId(f.opp), n = esc(t.name);
   if (f.booked) return `<div class="bout-foot"><div class="status ok">✓ You both accepted. It's on.</div>${calLine(f)}
-      <div class="resp two"><button class="cta cal${f.calMe ? " done" : ""}" data-act="cal">${f.calMe ? "✓ In calendar" : "📅 Add to calendar"}</button>
-      <button class="ghost chat-btn" data-act="chat">💬 Chat${f.unread ? `<b class="unread">${f.unread}</b>` : ""}</button></div></div>`;
+      <div class="resp two"><button class="cta cal${f.calMe ? " done" : ""}" data-act="cal">${f.calMe ? "✓ In calendar" : "📅 Add to calendar"}</button>${chatBtn(f)}</div></div>`;
   if (f.prop && f.prop.by === "me") return `<div class="bout-foot"><div class="status">Proposal sent. Waiting for ${n} to answer <span class="dots3"><i></i><i></i><i></i></span></div>
-      <button class="ghost" data-act="change">Change proposal</button></div>`;
+      <div class="resp two"><button class="ghost" data-act="change">Change proposal</button>${chatBtn(f)}</div></div>`;
   if (f.prop && f.prop.by === "them") return `<div class="bout-foot"><div class="resp">
       <button class="cta" data-act="accept">Accept</button><button class="ghost" data-act="counter">New time</button><button class="ghost" data-act="decline">Reject</button></div></div>`;
   const ready = f.d.when && f.d.place;
-  return `<div class="bout-foot">${f.declined ? `<div class="status bad">${n} declined your last proposal. Try another time or place.</div>` : ""}
-      <button class="cta" data-act="send" ${ready ? "" : "disabled"}>${ready ? `Send proposal to ${n}` : "Tilføj tid og sted"}</button></div>`;
+  return `<div class="bout-foot">${f.declined ? `<div class="status bad">${n} rejected your last proposal. Try another time or place.</div>` : ""}
+      <div class="resp two"><button class="cta" data-act="send" ${ready ? "" : "disabled"}>${ready ? "Send proposal" : "Tilføj tid og sted"}</button>${chatBtn(f)}</div></div>`;
 }
 
 function renderFights(){
@@ -455,84 +477,50 @@ function renderFights(){
   $("#cAll").textContent = all.length; $("#cTba").textContent = tba.length; $("#cBooked").textContent = booked.length;
   document.querySelectorAll("#filters button").forEach(b => b.classList.toggle("on", b.dataset.f === filter));
   const list = filter === "tba" ? tba : filter === "booked" ? booked : all;
-  const chals = "";
-  if (!all.length && !chals) { $("#fightList").innerHTML = `<div class="nothing">No fights yet.<br>Swipe right on someone, or challenge a friend.</div>`; return; }
-  if (!list.length && !chals) { $("#fightList").innerHTML = `<div class="nothing">${filter === "booked" ? "Nothing booked yet. Agree on a time and a place first." : "Every fight is booked. Nice."}</div>`; return; }
-  $("#fightList").innerHTML = chals + list.map(f => `<div class="bout" data-id="${f.id}">${fightPoster(f)}${footFor(f)}</div>`).join("");
+  if (!all.length) { $("#fightList").innerHTML = `<div class="nothing">No fights yet.<br>Swipe right on someone, or challenge a friend.</div>`; return; }
+  if (!list.length) { $("#fightList").innerHTML = `<div class="nothing">${filter === "booked" ? "Nothing booked yet. Agree on a time and a place first." : "Every fight is booked. Nice."}</div>`; return; }
+  $("#fightList").innerHTML = list.map(f => `<div class="bout" data-id="${f.id}">${fightPoster(f)}${footFor(f)}</div>`).join("");
 }
-$("#fightList").onclick = e => {
+/* One handler for every poster: in Fights, and the one you open from a chat. */
+function onBout(e){
   const act = e.target.closest("[data-act]"); if (!act) return;
-  const box = act.closest(".bout");
-  const f = S.fights.find(x => x.id === box.dataset.id), a = act.dataset.act;
+  const f = S.fights.find(x => x.id === act.closest(".bout").dataset.id), a = act.dataset.act; if (!f) return;
   if (a === "time") openTime(f);
   if (a === "place") openPlace(f);
   if (a === "cal") ics(f);
-  if (a === "chat") openChat(f);
+  if (a === "chat") { $("#boutOv").hidden = true; openChat(f); }
   if (a === "send") sendProposal(f);
-  if (a === "change") { f.prop = null; save(); renderFights(); updateBadge(); toast("Proposal withdrawn. Change it and send it again."); }
-  if (a === "accept") book(f, "me");
-  if (a === "decline") { f.prop = null; save(); renderFights(); updateBadge(); toast(`You rejected it. Propose a time and a place that suits you.`); }
-  if (a === "counter") { f.d = { when: f.prop.when, place: f.prop.place }; f.prop = null; save(); renderFights(); updateBadge(); openTime(f); }
-};
+  if (a === "change") act2(f, "withdraw", "Proposal withdrawn. Change it and send it again.");
+  if (a === "accept") act2(f, "accept", `🥊 It's on. Add it to your calendar.`);
+  if (a === "decline") act2(f, "decline", "You rejected it. Propose a time and a place that suits you.");
+  if (a === "counter") { f.d = { when: f.prop.when, place: f.prop.place, counter: true }; f.theirs = f.prop; f.prop = null; save(); refresh(); openTime(f); }
+}
+$("#fightList").onclick = onBout;
+async function act2(f, a, msg){ if (await act(f, a)) toast(msg); }
 
-function sendProposal(f){
+async function sendProposal(f){
   if (!f.d.when || !f.d.place) return;
   if (f.d.when < Date.now()) return toast("That time has passed. Pick a later one.");
-  f.prop = { when: f.d.when, place: f.d.place, by: "me" }; f.rounds = (f.rounds || 0) + 1; f.declined = false;
-  save(); renderFights(); updateBadge(); scheduleResponse(f);
-  toast(`Proposal sent to ${byId(f.opp).name}.`);
+  const d = f.d;
+  if (await act(f, "propose", { when: d.when, place: d.place })) {
+    delete drafts[f.id]; const live = S.fights.find(x => x.id === f.id); if (live) live.d = { when: null, place: null };
+    save(); refresh(); toast(`Proposal sent to ${byId(f.opp).name}.`);
+  }
 }
-/* Simulated opponent: mostly accepts, sometimes declines or proposes something else on the first round. */
-const replyTimers = {};
-function scheduleResponse(f){
-  clearTimeout(replyTimers[f.id]);
-  replyTimers[f.id] = setTimeout(() => {
-    const live = S.fights.find(x => x.id === f.id); if (!live || !live.prop || live.prop.by !== "me") return;
-    const t = byId(live.opp), roll = hash(live.id + "#" + live.rounds) % 6;
-    if (live.rounds === 1 && roll === 0) {
-      const p = live.prop; live.prop = null; live.declined = true; save();
-      notify(t, `Declined ${sum(p.when, p.place)}. Propose another time or place.`);
-    } else if (live.rounds === 1 && roll <= 2) {
-      const when = live.prop.when + 86400000, others = SPOTS.filter(s => s.name !== live.prop.place.name);
-      live.prop = { when, place: { ...others[hash(live.id) % others.length] }, by: "them" }; save();
-      notify(t, `Proposes something else: ${sum(when, live.prop.place)}. Accept, decline or propose new.`);
-    } else return book(live, "them");
-    refresh();
-  }, 2600 + Math.random() * 1500);
+function refresh(){
+  updateBadge(); renderDeckIfIdle();
+  if ($("#vFights").classList.contains("on")) renderFights();
+  if ($("#vChallenge").classList.contains("on")) renderChallenge();
+  if ($("#vChat").classList.contains("on")) renderChatList();
+  if (!$("#boutOv").hidden) renderBout();
+  if (chatF && !$("#chat").hidden) renderCtx();
 }
-/* Simulated: about half of your opponents send the first proposal themselves if you're slow. */
-const firstTimers = {};
-function scheduleTheirFirst(f){
-  if (hash(f.id) % 2 || f.prop || f.booked) return;
-  clearTimeout(firstTimers[f.id]);
-  firstTimers[f.id] = setTimeout(() => {
-    const live = S.fights.find(x => x.id === f.id); if (!live || live.prop || live.booked || live.d.when || live.d.place) return;
-    const d = new Date(); d.setDate(d.getDate() + 2); d.setHours(18, 30, 0, 0);
-    live.prop = { when: d.getTime(), place: { ...SPOTS[hash(live.opp) % SPOTS.length] }, by: "them" }; save();
-    notify(byId(live.opp), `Proposes ${sum(live.prop.when, live.prop.place)}. Accept, decline or propose new.`);
-    refresh();
-  }, 9000 + Math.random() * 5000);
+/* New members show up in the deck, without yanking away the card you're looking at. */
+function renderDeckIfIdle(){
+  const top = $("#deck .card:not(.behind)");
+  if (busy || (top && queue().some(r => r.id === top.dataset.id) && queue()[0]?.id === top.dataset.id)) return;
+  renderDeck();
 }
-function book(f, acceptedBy){
-  const t = byId(f.opp);
-  f.booked = true; f.when = f.prop.when; f.place = f.prop.place; f.prop = null; f.declined = false;
-  f.chat = f.chat || [{ by: "sys", text: `You both agreed: ${sum(f.when, f.place)}. Say hi.`, t: Date.now() }];
-  save(); scheduleTheirCal(f); scheduleHello(f);
-  if (acceptedBy === "them") notify(t, `Accepted ${sum(f.when, f.place)}. It's on. Add it to your calendar.`);
-  else toast(`🥊 It's on. Chat with ${t.name} is open.`);
-  refresh();
-}
-/* Simulated: once you agree, the other boxer opens the chat with a message. */
-function scheduleHello(f){
-  if (byId(f.opp).guest || f.chat.some(m => m.by === "them")) return;
-  setTimeout(() => {
-    const live = S.fights.find(x => x.id === f.id); if (!live || !live.booked || live.chat.some(m => m.by === "them")) return;
-    live.chat.push({ by: "them", text: `Så er det aftalt 🥊 Vi ses ${fmtDay(live.when)} kl. ${fmtTime(live.when)}.`, t: Date.now() });
-    if (chatF === live && !$("#chat").hidden) renderChat(); else live.unread = (live.unread || 0) + 1;
-    save(); refresh();
-  }, 4000 + Math.random() * 2000);
-}
-function refresh(){ updateBadge(); if ($("#vFights").classList.contains("on")) renderFights(); if ($("#vChallenge").classList.contains("on")) renderChallenge(); if ($("#vChat").classList.contains("on")) renderChatList(); }
 
 /* Who has put the fight in their calendar, shown just above the button. */
 function calLine(f){
@@ -542,72 +530,80 @@ function calLine(f){
     : f.calMe ? "📅 You added it to your calendar" : "";
   return txt ? `<div class="cal-line${f.calMe && f.calThem ? " both" : ""}">${txt}</div>` : "";
 }
-/* Simulated: the other boxer adds it to their calendar a few seconds after you both agree. */
-const calTimers = {};
-function scheduleTheirCal(f){
-  if (byId(f.opp).guest) return;
-  clearTimeout(calTimers[f.id]);
-  calTimers[f.id] = setTimeout(() => {
-    const live = S.fights.find(x => x.id === f.id); if (!live || !live.booked || live.calThem) return;
-    live.calThem = true; save(); refresh();
-  }, 3500 + Math.random() * 3000);
-}
 function updateBadge(){ const n = S.fights.filter(needsMe).length; $("#badge").hidden = !n; $("#badge").textContent = n;
   const u = S.fights.reduce((s, f) => s + (f.unread || 0), 0); $("#chatBadge").hidden = !u; $("#chatBadge").textContent = u; }
 
 /* ---------- notifications: a banner at the top while the app is open ---------- */
 let mailT;
-function notify(t, body, quiet){
-  const subject = `${t.name} aka ${t.nick} vil slås`;
-  if (quiet) return;
+function notify(t, body, quiet, isChat){
+  const subject = isChat ? `${t.name} aka ${t.nick}` : `${t.name} aka ${t.nick} vil slås`;
   const m = $("#mail");
-  m.innerHTML = `<div class="mi">🥊</div><div class="mt"><small>FIGHTCLUB</small><b>${esc(subject)}</b><span>${body}</span></div>`;
+  m.innerHTML = `<div class="mi">${isChat ? "💬" : "🥊"}</div><div class="mt"><small>FIGHTCLUB</small><b>${esc(subject)}</b><span>${body}</span></div>`;
+  m.dataset.opp = t.id;
   m.classList.add("on"); clearTimeout(mailT); mailT = setTimeout(() => m.classList.remove("on"), 5200);
 }
-$("#mail").onclick = () => $("#mail").classList.remove("on");
+$("#mail").onclick = () => { const m = $("#mail"); m.classList.remove("on"); const f = S.fights.find(x => x.opp === m.dataset.opp); if (f) openChat(f); };
 
-/* ---------- chat: opens once you agree on time and place ---------- */
+/* ---------- your poster, opened from a chat or the match screen: finish it here ---------- */
+let boutF = null;
+function openBout(f){ boutF = f; renderBout(); $("#boutOv").hidden = false; }
+function renderBout(){
+  const f = S.fights.find(x => x.id === boutF?.id); if (!f) { $("#boutOv").hidden = true; return; }
+  boutF = f; $("#boutBody").innerHTML = `<div class="bout" data-id="${f.id}">${fightPoster(f)}${footFor(f)}</div>`;
+}
+$("#boutBody").onclick = onBout;
+$("#boutBack").onclick = () => { $("#boutOv").hidden = true; boutF = null; };
+
+/* ---------- chat: opens as soon as you both said fight ---------- */
 let chatF = null;
-const BANTER = ["See you there. Bring your gloves 🥊", "Hope you've been training.", "I'll go easy on you. Maybe.", "Loser buys the beers after 🍺",
-  "Warm up at the spot 15 min before?", "👊", "Mouthguard. Don't forget it.", "Can't wait."];
+function sysText(m, f){
+  const t = byId(f.opp), who = m.who === "me" ? "You" : esc(t.name);
+  if (m.k === "match") return "🥊 I vil begge gerne slås. Nu skal I vælge tid og sted";
+  if (m.k === "prop") return `${who} proposed ${sum(m.when, m.place)}`;
+  if (m.k === "book") return `✓ It's on: ${sum(m.when, m.place)}`;
+  if (m.k === "decline") return `${who} rejected the proposal`;
+  return esc(m.text || "");
+}
 function openChat(f){
-  chatF = f; f.unread = 0; save(); refresh(); const t = byId(f.opp);
-  $("#chatWho").innerHTML = `<div class="ava">${poster(t, true)}</div><div><b>${esc(t.name)}</b><small>“${esc(t.nick)}” · ${sum(f.when, f.place)}</small></div>`;
-  renderChat(); $("#chat").hidden = false; setTimeout(() => $("#chatIn").focus(), 60);
+  chatF = f; f.unread = 0; refresh(); const t = byId(f.opp);
+  $("#chatWho").innerHTML = `<button class="ava" id="chatAva" aria-label="Open your poster">${poster(t, true)}</button><div><b>${esc(t.name)}</b><small>“${esc(t.nick)}”</small></div>`;
+  $("#chatAva").onclick = () => openBout(chatF);
+  renderCtx(); renderChat(); $("#chat").hidden = false;
+  if (f.chat.length) api("act", { fid: f.id, act: "read" }, true).catch(() => {});
 }
+/* The chat context: a small version of your poster, pinned on top of the conversation. */
+function renderCtx(){ $("#chatCtx").innerHTML = `<div class="ctx-fp">${fightPoster(chatF)}</div>`; }
+$("#chatCtx").onclick = () => openBout(chatF);
 function renderChat(){
-  const box = $("#chatMsgs");
-  box.innerHTML = chatF.chat.map(m => `<div class="msg ${m.by}">${esc(m.text)}</div>`).join("") + (chatF.typing ? `<div class="msg them typing"><span class="dots3"><i></i><i></i><i></i></span></div>` : "");
-  box.scrollTop = box.scrollHeight;
+  const box = $("#chatMsgs"), stick = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  box.innerHTML = chatF.chat.map(m => m.by === "sys" ? `<div class="msg sys">${sysText(m, chatF)}</div>` : `<div class="msg ${m.by}">${esc(m.text)}</div>`).join("");
+  if (stick || !renderChat.once) box.scrollTop = box.scrollHeight; renderChat.once = true;
 }
-function sendChat(){
+async function sendChat(){
   const v = $("#chatIn").value.trim(); if (!v || !chatF) return;
-  const f = chatF; f.chat.push({ by: "me", text: v, t: Date.now() }); $("#chatIn").value = ""; save(); renderChat();
-  if (byId(f.opp).guest) return;
-  setTimeout(() => { f.typing = true; if (chatF === f) renderChat(); }, 600);
-  setTimeout(() => {
-    f.typing = false; f.chat.push({ by: "them", text: BANTER[f.chat.filter(m => m.by === "them").length % BANTER.length], t: Date.now() });
-    if (chatF === f && !$("#chat").hidden) renderChat(); else { f.unread = (f.unread || 0) + 1; refresh(); }
-    save();
-  }, 1800 + Math.random() * 1200);
+  const f = chatF; $("#chatIn").value = "";
+  f.chat.push({ by: "me", text: v, t: Date.now() }); renderChat(); $("#chatMsgs").scrollTop = 1e9;
+  try { await api("act", { fid: f.id, act: "say", text: v }); await sync(); } catch { $("#chatIn").value = v; }
 }
 function renderChatList(){
-  const fs = S.fights.filter(f => isBooked(f) && f.chat).sort((x, y) => ((y.chat.at(-1) || {}).t || 0) - ((x.chat.at(-1) || {}).t || 0));
+  const last = f => (f.chat.at(-1) || {}).t || f.created;
+  const fs = [...S.fights].sort((x, y) => last(y) - last(x));
   $("#chatList").innerHTML = fs.length ? fs.map(f => {
-    const t = byId(f.opp), last = f.chat.filter(m => m.by !== "sys").at(-1);
+    const t = byId(f.opp), m = f.chat.at(-1);
+    const line = !m ? "Say hi" : m.by === "sys" ? sysText(m, f) : (m.by === "me" ? "You: " : "") + esc(m.text);
     return `<button class="crow ${f.unread ? "new" : ""}" data-id="${f.id}"><div class="ava">${poster(t, true)}</div>
       <div class="mid"><b>${esc(t.name)} <span style="color:var(--paper-dim);font-weight:600;font-size:13px">“${esc(t.nick)}”</span></b>
-      <small>${last ? (last.by === "me" ? "You: " : "") + esc(last.text) : "🔒 " + sum(f.when, f.place)}</small></div>
+      <small>${line}</small></div>
       ${f.unread ? `<span class="unread">${f.unread}</span>` : ""}</button>`;
-  }).join("") : `<div class="nothing">No chats yet.<br>Agree on a time and a place for a fight, and the chat opens.</div>`;
+  }).join("") : `<div class="nothing">No chats yet.<br>When you both say fight, the chat opens.</div>`;
 }
 $("#chatList").onclick = e => { const r = e.target.closest(".crow"); if (r) openChat(S.fights.find(f => f.id === r.dataset.id)); };
 $("#chatSend").onclick = sendChat;
 $("#chatIn").onkeydown = e => { if (e.key === "Enter") sendChat(); };
-$("#chatBack").onclick = () => { $("#chat").hidden = true; chatF = null; refresh(); };
+$("#chatBack").onclick = () => { $("#chat").hidden = true; chatF = null; renderChat.once = false; refresh(); };
 
 /* ---------- fight filters (who shows up in Swipe) ---------- */
-const genderOf = r => r.img && r.img.startsWith("Females/") ? "f" : "m";
+const genderOf = r => r.g === "f" ? "f" : "m";
 function openFilters(){
   $("#fG").innerHTML = [["f", "Women"], ["m", "Men"]].map(([k, l]) => `<button data-g="${k}" class="${S.want.g.includes(k) ? "sel" : ""}">${l}</button>`).join("");
   $("#fW").innerHTML = `<button data-w="any" class="${S.want.wc.length ? "" : "sel"}">Any</button>` +
@@ -634,9 +630,10 @@ function paintFilterBtn(){ const n = (S.want.g.length < 2 ? 1 : 0) + (S.want.wc.
 
 
 /* ---------- challenge a friend ---------- */
-function newChallenge(){ return { id: "c" + Date.now(), kind: "challenge", d: { when: null, place: null } }; }
-function openChallenge(){ S.chal = S.chal && !S.chal.sentAt ? S.chal : newChallenge(); renderChallenge(); }
+function newChallenge(){ return { id: "draft", kind: "challenge", d: { when: null, place: null } }; }
+function openChallenge(){ S.chal = S.chal && S.chal.id === "draft" ? S.chal : newChallenge(); renderChallenge(); }
 function renderChallenge(){
+  if (!S.chal) S.chal = newChallenge();
   const c = S.chal, ready = c.d.when && c.d.place;
   $("#chalBody").innerHTML = `<div class="bout chal">${fightPoster(c, { name: "???", nick: "" })}</div>
     <p class="chal-sub">Your poster, with an empty corner for your friend. Pick a time and a place, then send the link.</p>
@@ -644,9 +641,13 @@ function renderChallenge(){
   renderSent();
   $("#chalSend").onclick = async () => {
     $("#chalSend").disabled = true;
-    c.sentAt = Date.now(); c.when = c.d.when; c.place = c.d.place; c.url = await challengeUrl(c);
-    S.challenges.unshift(c); S.chal = null; save();
-    openChallenge(); $("#vChallenge .list").scrollTop = 0; shareChallenge(c);
+    if (c.d.when < Date.now()) { toast("That time has passed. Pick a later one."); return renderChallenge(); }
+    try {
+      const r = await api("chalNew", { when: c.d.when, place: c.d.place });
+      S.chal = null; save(); await sync();
+      openChallenge(); $("#vChallenge .list").scrollTop = 0;
+      shareChallenge(S.challenges.find(x => x.id === r.id));
+    } catch { renderChallenge(); }
   };
 }
 $("#chalBody").onclick = e => {
@@ -659,45 +660,39 @@ function renderSent(){
       <div class="bout-foot"><div class="status">Challenge sent ${new Date(c.sentAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}. Waiting for your friend <span class="dots3"><i></i><i></i><i></i></span></div>
       <div class="resp two"><button class="ghost" data-act="reshare">🔗 Share link again</button><button class="ghost" data-act="withdraw">Withdraw</button></div></div></div>`).join("") : "";
 }
-$("#chalSent").onclick = e => {
+$("#chalSent").onclick = async e => {
   const act = e.target.closest("[data-act]"); if (!act) return;
-  const c = S.challenges.find(x => x.id === act.closest(".bout").dataset.cid);
+  const c = S.challenges.find(x => x.id === act.closest(".bout").dataset.cid); if (!c) return;
   if (act.dataset.act === "reshare") shareChallenge(c);
-  if (act.dataset.act === "withdraw") { S.challenges = S.challenges.filter(x => x !== c); save(); renderSent(); toast("Challenge withdrawn."); }
+  if (act.dataset.act === "withdraw") { try { await api("chalDel", { id: c.id }); await sync(); toast("Challenge withdrawn."); } catch {} }
 };
 
-const b64u = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-const unb64u = s => decodeURIComponent(escape(atob(s.replace(/-/g, "+").replace(/_/g, "/"))));
-/* The link carries the challenge itself: /vs/<data>.<small tinted photo>. Its preview shows your poster half vs an empty corner. */
 function tintedThumb(src){
   return new Promise(res => {
     const img = new Image();
     img.onload = () => {
-      const W = 144, H = 192, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+      const W = 300, H = 400, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
       const x = cv.getContext("2d"), s = Math.max(W / img.width, H / img.height);
       x.drawImage(img, (W - img.width * s) / 2, (H - img.height * s) / 3, img.width * s, img.height * s);
       const d = x.getImageData(0, 0, W, H), p = d.data;
       const pal = [[74, 6, 12], [158, 24, 34], [226, 76, 70], [248, 178, 164]];   // crimson duotone, like the poster filter
       for (let i = 0; i < p.length; i += 4) { const l = (p[i] * .3 + p[i + 1] * .59 + p[i + 2] * .11) / 255, c = pal[Math.min(3, Math.floor(l * 4))]; p[i] = c[0]; p[i + 1] = c[1]; p[i + 2] = c[2]; }
       x.putImageData(d, 0, 0);
-      res(cv.toDataURL("image/jpeg", .6).split(",")[1].replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""));
+      res(cv.toDataURL("image/jpeg", .7));
     };
     img.onerror = () => res("");
     img.src = src;
   });
 }
-async function challengeUrl(c){
-  const me = S.me;
-  const data = { i: c.id, n: me.name, a: me.nick, w: me.wc, t: c.when, p: { n: c.place.name, la: +c.place.lat.toFixed(5), lo: +c.place.lng.toFixed(5) } };
-  const ph = me.img ? await tintedThumb(src(me.img)) : "";
-  return location.origin + "/vs/" + b64u(JSON.stringify(data)) + (ph ? "." + ph : "");
-}
+
 /* "fredag 26. december kl. 19:00" */
 function daWhen(t){
   const d = new Date(t), D = ["søndag","mandag","tirsdag","onsdag","torsdag","fredag","lørdag"], M = ["januar","februar","marts","april","maj","juni","juli","august","september","oktober","november","december"];
   return `${D[d.getDay()]} ${d.getDate()}. ${M[d.getMonth()]} kl. ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
+
 async function shareChallenge(c){
+  if (!c) return;
   const title = `${S.me.name} vs dig`;
   const text = `Skal vi slås ${daWhen(c.when)} og ${c.place.name}`;
   if (navigator.share) { try { await navigator.share({ title, text, url: c.url }); return; } catch (e) { if (e.name === "AbortError") return; } }
@@ -710,39 +705,31 @@ $("#shareCopy").onclick = async () => {
   toast("Link copied. Paste it to your friend.");
 };
 
-/* Opening someone's challenge link */
-function readIncoming(){
-  const m = location.hash.match(/^#vs=([\w-]+)(?:\.([\w-]+))?/);
-  if (m) {
-    try { const c = JSON.parse(unb64u(m[1])); if (m[2]) c.ph = "data:image/jpeg;base64," + m[2].replace(/-/g, "+").replace(/_/g, "/"); localStorage.setItem("fc-incoming", JSON.stringify(c)); } catch {}
-    history.replaceState(null, "", location.pathname + location.search);
-  }
-  try { return JSON.parse(localStorage.getItem("fc-incoming")); } catch { return null; }
-}
-let incoming = readIncoming();
-if (incoming) document.title = `${incoming.n} vs dig`;
-function showIncoming(){
-  if (!incoming || !S.me) return false;
-  const c = incoming;
-  if (S.challenges.some(x => x.id === c.i)) { localStorage.removeItem("fc-incoming"); incoming = null; toast("That's your own challenge link. Send it to a friend."); return false; }
-  const guest = { id: "g_" + c.i, name: c.n, nick: c.a, wc: c.w, img: c.ph || null, guest: true };
-  const place = { name: c.p.n, lat: c.p.la, lng: c.p.lo };
+/* Opening someone's challenge link (/vs/<id> sends you to /#c=<id>) */
+(function readIncoming(){
+  const m = location.hash.match(/^#c=([\w-]+)/);
+  if (m) { localStorage.setItem("fc-incoming", m[1]); history.replaceState(null, "", location.pathname + location.search); }
+})();
+async function showIncoming(){
+  const id = localStorage.getItem("fc-incoming"); if (!id || !S.me) return false;
+  let c;
+  try { c = await api("chal", { id }, true); } catch (e) { localStorage.removeItem("fc-incoming"); toast("That challenge was withdrawn."); return false; }
+  if (c.by.id === S.me.id) { localStorage.removeItem("fc-incoming"); toast("That's your own challenge link. Send it to a friend."); return false; }
+  const by = withImg(c.by), done = () => { localStorage.removeItem("fc-incoming"); $("#invite").hidden = true; };
+  if (c.taken && !S.fights.some(f => f.opp === by.id)) { done(); toast("Someone else already took that challenge."); return false; }
+  if (S.fights.some(f => f.opp === by.id && (f.booked || c.taken))) { done(); return false; }
   $("#inviteBody").innerHTML = `<div class="kicker">YOU'VE BEEN CHALLENGED</div>
-    <h1>${esc(c.n).toUpperCase()}<br><span>VS DIG</span></h1>
-    <div class="inv-poster">${poster(guest)}</div>
-    <p><b>${esc(c.n)}</b> aka “${esc(c.a)}” · ${CLASSES[c.w] ? CLASSES[c.w].name : ""}<br>${sum(c.t, place)}</p>
+    <h1>${esc(by.name).toUpperCase()}<br><span>VS DIG</span></h1>
+    <div class="inv-poster">${poster(by)}</div>
+    <p><b>${esc(by.name)}</b> aka “${esc(by.nick)}” · ${CLASSES[by.wc] ? CLASSES[by.wc].name : ""}<br>${sum(c.when, c.place)}</p>
     <button class="cta" id="invYes">Accept the fight</button>
     <div class="row2"><button class="ghost" id="invNew">Propose new time</button><button class="ghost" id="invNo">Not now</button></div>`;
-  const take = () => {
-    S.guests[guest.id] = guest;
-    let f = S.fights.find(x => x.opp === guest.id);
-    if (!f) { f = { id: "f" + Date.now(), opp: guest.id, d: { when: null, place: null }, matchedAt: Date.now(), prop: { when: c.t, place, by: "them" } }; S.fights.unshift(f); }
-    localStorage.removeItem("fc-incoming"); incoming = null; $("#invite").hidden = true; document.title = "FightClub";
-    return f;
+  const take = async accept => {
+    try { const r = await api("chalTake", { id, accept }); done(); myMatches.add(r.fid); await sync(); return S.fights.find(f => f.id === r.fid); } catch { return null; }
   };
-  $("#invYes").onclick = () => { const f = take(); filter = "all"; show("vFights"); if (f.prop) book(f, "me"); };
-  $("#invNew").onclick = () => { const f = take(); f.d = { when: c.t, place }; f.prop = null; save(); filter = "all"; show("vFights"); openTime(f); };
-  $("#invNo").onclick = () => { localStorage.removeItem("fc-incoming"); incoming = null; $("#invite").hidden = true; };
+  $("#invYes").onclick = async () => { const f = await take(true); if (f) { openChat(f); toast("🥊 It's on. Say hi."); } };
+  $("#invNew").onclick = async () => { const f = await take(false); if (f && f.prop) { f.d = { when: f.prop.when, place: f.prop.place, counter: true }; f.theirs = f.prop; f.prop = null; save(); openBout(f); openTime(f); } };
+  $("#invNo").onclick = done;
   $("#invite").hidden = false;
   return true;
 }
@@ -838,7 +825,7 @@ function ics(f){
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([body], { type: "text/calendar" }));
   a.download = `fightclub-${S.me.name}-vs-${t.name}.ics`.toLowerCase(); a.click();
-  f.calMe = true; save(); renderFights();
+  if (!f.calMe) act(f, "cal");
 }
 
 /* =========================================================
@@ -851,52 +838,58 @@ function renderProfile(){
   $("#pKg").value = me.kg; paintRange($("#pKg")); $("#pKgNum").textContent = me.kg; $("#pWc").textContent = CLASSES[me.wc].name.toUpperCase();
 }
 let savedT;
-function profileSaved(){ save(); renderProfile(); renderDeck(); $("#saved").textContent = "Saved ✓"; clearTimeout(savedT); savedT = setTimeout(() => $("#saved").textContent = "", 1400); }
-$("#pName").onchange = e => { if (e.target.value.trim()) { S.me.name = e.target.value.trim(); profileSaved(); } };
-$("#pAka").onchange = e => { if (e.target.value.trim()) { S.me.nick = e.target.value.trim(); profileSaved(); } };
-$("#pKg").oninput = e => { S.me.kg = +e.target.value; S.me.wc = classFor(S.me.kg); paintRange(e.target); $("#pKgNum").textContent = S.me.kg; $("#pWc").textContent = CLASSES[S.me.wc].name.toUpperCase(); };
-$("#pKg").onchange = profileSaved;
+async function saveProfile(patch, msg){
+  try { await api("profile", patch); await sync(); renderProfile(); renderDeck(); $("#saved").textContent = "Saved ✓"; clearTimeout(savedT); savedT = setTimeout(() => $("#saved").textContent = "", 1400); if (msg) toast(msg); }
+  catch { renderProfile(); }
+}
+$("#pName").onchange = e => { if (e.target.value.trim()) saveProfile({ name: e.target.value.trim() }); };
+$("#pAka").onchange = e => { if (e.target.value.trim()) saveProfile({ nick: e.target.value.trim() }); };
+$("#pKg").oninput = e => { const kg = +e.target.value; paintRange(e.target); $("#pKgNum").textContent = kg; $("#pWc").textContent = CLASSES[classFor(kg)].name.toUpperCase(); };
+$("#pKg").onchange = e => saveProfile({ kg: +e.target.value });
 $("#profPhoto").onclick = async () => { openSheet("#sheetCam"); await startCam($("#camVideo2"), $("#camHint2")); };
-$("#shutter2").onclick = () => { const d = snap($("#camVideo2")); if (d) { S.me.img = d; closeSheets(); profileSaved(); toast("New fight face saved."); } };
+$("#shutter2").onclick = async () => { const d = snap($("#camVideo2")); if (d) { closeSheets(); saveProfile({ img: d, thumb: await tintedThumb(d) }, "New fight face saved."); } };
 $("#camCancel").onclick = closeSheets;
 
 /* ---------- misc ---------- */
 let tt;
 function toast(msg){ const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("on"), 3000); }
-function resetAll(){
-  if (!confirm("Start over? This deletes your profile and fights in this browser.")) return;
-  localStorage.removeItem(KEY); location.reload();
-}
 document.addEventListener("keydown", e => {
-  if (!$("#ob").hidden || !$("#login").hidden || !$("#chat").hidden || !$("#invite").hidden || document.querySelector(".sheet.on") || e.target.matches("input")) return;
+  if (!$("#ob").hidden || !$("#login").hidden || !$("#chat").hidden || !$("#boutOv").hidden || !$("#invite").hidden || document.querySelector(".sheet.on") || e.target.matches("input")) return;
   if ($("#match").classList.contains("on")) { if (e.key === "Escape") $("#match").classList.remove("on"); return; }
   if (!$("#vSwipe").classList.contains("on")) return;
   if (e.key === "ArrowRight") decide(true);
   if (e.key === "ArrowLeft") decide(false);
 });
 
-/* Boot: the splash's "Enter arena" leads into onboarding, or straight into the app if you've done it. */
-function afterSplash(){
+/* Boot: the splash's "Enter arena" leads into the app if you're logged in, otherwise into onboarding (or log in). */
+stats();
+async function afterSplash(){
   if (isOver()) return selfDestruct();
-  if (!S.me) return startOnboarding();
-  if (sessionStorage.getItem("fc-in")) return startApp();
-  showLogin();
+  if (TOKEN) { try { await sync(true); return startApp(); } catch (e) { if (TOKEN) { toast("Couldn't reach the club. Try again."); return; } } }
+  if (localStorage.getItem("fc-was-in")) return showLogin();
+  startOnboarding();
 }
-function setLoginKg(kg){ const el = $("#lgKg"); el.value = kg; paintRange(el); $("#lgKgNum").textContent = kg; $("#lgWc").textContent = CLASSES[classFor(+kg)].name.toUpperCase(); }
-$("#lgKg").oninput = e => setLoginKg(e.target.value);
-function showLogin(){ hidePasswords(); $("#login").hidden = false; setLoginKg(72); $("#lgPw").value = ""; $("#lgErr").textContent = ""; }
+function showLogin(){ hidePasswords(); $("#ob").hidden = true; $("#login").hidden = false; $("#lgName").value = ""; $("#lgPw").value = ""; $("#lgErr").textContent = ""; }
 async function tryLogin(){
-  /* Your weight class + password identify you. Matching on the class (not the exact kg) forgives a few kilos up or down. */
-  const ok = classFor(+$("#lgKg").value) === S.me.wc && (!S.me.pw || await pwHash($("#lgPw").value) === S.me.pw);
-  if (!ok) { $("#lgErr").textContent = "Wrong weight class or password. Try again, champ."; $("#login").animate([{transform:"translateX(0)"},{transform:"translateX(-10px)"},{transform:"translateX(10px)"},{transform:"translateX(0)"}],{duration:300}); return; }
-  sessionStorage.setItem("fc-in", "1"); $("#login").hidden = true; $("#lgPw").value = ""; $("#lgErr").textContent = ""; startApp();
+  try {
+    const r = await api("login", { name: $("#lgName").value, pw: $("#lgPw").value }, true);
+    setToken(r.token); await sync(true);
+  } catch (e) {
+    $("#lgErr").textContent = String(e.message).startsWith("Wrong") || String(e.message).startsWith("Type") ? e.message : "Couldn't log in. Try again.";
+    $("#login").animate([{transform:"translateX(0)"},{transform:"translateX(-10px)"},{transform:"translateX(10px)"},{transform:"translateX(0)"}],{duration:300}); return;
+  }
+  $("#login").hidden = true; $("#lgPw").value = ""; $("#lgErr").textContent = ""; startApp();
   toast(`Welcome back, ${S.me.nick}.`);
 }
 $("#lgGo").onclick = tryLogin;
 $("#lgPw").onkeydown = e => { if (e.key === "Enter") tryLogin(); };
-$("#lgNew").onclick = resetAll;
-$("#logout").onclick = () => {
-  sessionStorage.removeItem("fc-in"); $("#topbar").hidden = true; $("#nav").hidden = true;
+$("#lgName").onkeydown = e => { if (e.key === "Enter") $("#lgPw").focus(); };
+$("#lgNew").onclick = () => { $("#login").hidden = true; startOnboarding(); };
+$("#obLogin").onclick = () => { stopCam(); showLogin(); };
+$("#logout").onclick = async () => {
+  await api("logout", null, true).catch(() => {});
+  setToken(null); clearInterval(pollT); localStorage.setItem("fc-was-in", "1");
+  S = fresh(); $("#topbar").hidden = true; $("#nav").hidden = true;
   document.querySelectorAll(".view").forEach(v => v.classList.remove("on"));
   showLogin();
 };

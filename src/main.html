@@ -206,6 +206,14 @@
   .card .poster .neon,.card .poster .sig{display:none}
   .joined{margin:10px auto 0;width:max-content;max-width:100%;padding:7px 14px;border-radius:999px;background:rgba(232,178,58,.1);border:1px solid rgba(232,178,58,.35);color:var(--paper-dim);font-size:13px;font-weight:700}
   .joined b{color:var(--gold)}
+  /* chat context: a small version of your poster pinned on top of the chat */
+  .chat-ctx{display:flex;justify-content:center;padding:10px 0;border-bottom:1px solid #2a2626;background:linear-gradient(#171313,#120f0f);cursor:pointer;flex:0 0 auto}
+  .ctx-fp{width:150px;height:126px;position:relative;overflow:hidden;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+  .ctx-fp .fp{position:absolute;left:0;top:0;width:375px;height:315px!important;min-height:0!important;transform:scale(.4);transform-origin:0 0;border-radius:0;pointer-events:none}
+  .ctx-fp .fp .slots{display:none}
+  .chat-who .ava{border:2px solid var(--red);padding:0;cursor:pointer}
+  #boutOv{z-index:47}
+  .bout-ov{flex:1;overflow:auto;padding:16px 16px 28px}
   .card.mine{cursor:default;touch-action:auto}
   .prof .preview{width:var(--deckW,354px)!important;height:var(--deckH,520px);aspect-ratio:auto;margin:4px -5px 14px!important;max-width:none}
   .field{margin-top:16px}
@@ -423,6 +431,7 @@
         <label class="fld"><small>AKA</small><input class="big-input" id="inAka" type="text" placeholder="Your boxer name" maxlength="22"></label>
       </div>
       <button class="cta" data-next disabled>Next</button>
+      <button class="linkish" id="obLogin" style="margin-top:8px;align-self:center">Already in the club? Log in</button>
     </section>
 
     <section class="step" data-step="password">
@@ -468,17 +477,14 @@
   <div class="ob" id="login" hidden>
     <div style="height:30px"></div>
     <h1 class="lh">WELCOME<br><span>BACK, CHAMP</span></h1>
-    <p class="sub" style="color:var(--paper-dim);font-size:14px;margin-top:10px">Pick your weight and type your password.</p>
+    <p class="sub" style="color:var(--paper-dim);font-size:14px;margin-top:10px">Type your name and your password.</p>
     <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:18px">
-      <div><div style="font-size:11px;letter-spacing:2px;font-weight:800;color:var(--paper-dim)">YOUR WEIGHT</div>
-        <div class="kg" style="font-size:72px;text-align:left;margin-top:6px"><span id="lgKgNum">72</span><small style="font-size:26px"> kg</small></div>
-        <div class="wc-name" id="lgWc" style="text-align:left;font-size:22px;margin:0">MIDDLEWEIGHT</div>
-        <input type="range" id="lgKg" min="45" max="120" value="72" style="margin:16px 0 0"></div>
+      <input class="big-input" id="lgName" type="text" placeholder="First name" maxlength="16" autocomplete="username">
       <input class="big-input" id="lgPw" type="password" placeholder="Password" autocomplete="current-password">
       <div id="lgErr" style="color:var(--red);font-weight:800;font-size:13px;min-height:18px"></div>
     </div>
     <button class="cta" id="lgGo">Log in</button>
-    <button class="linkish" id="lgNew" style="margin-top:10px">New here? Make a new profile</button>
+    <button class="linkish" id="lgNew" style="margin-top:10px">New here? Join the club</button>
   </div>
 
   <header id="topbar" hidden><button class="logo" id="logo" title="Replay the intro">FIGHT<b>CLUB</b></button>
@@ -528,7 +534,6 @@
           <input type="range" id="pKg" min="45" max="120" style="margin:14px 0 4px"></div>
         <div class="saved" id="saved"></div>
         <button class="ghost" id="logout" style="margin-top:18px">Log out</button>
-        <button class="reset" onclick="resetAll()">Reset prototype (start onboarding again)</button>
       </div>
     </section>
 
@@ -548,10 +553,17 @@
   <!-- chat: opens once you both agree on time and place -->
   <div class="overlay" id="chat" hidden>
     <div class="ov-head"><button class="back" id="chatBack" aria-label="Back">‹</button><div class="chat-who" id="chatWho"></div></div>
+    <button class="chat-ctx" id="chatCtx" aria-label="Open your poster"></button>
     <div class="chat-msgs" id="chatMsgs"></div>
     <div class="chat-bar"><input id="chatIn" placeholder="Talk some trash…" maxlength="300" autocomplete="off"><button id="chatSend" aria-label="Send">➤</button></div>
   </div>
 
+
+  <!-- your poster, opened from a chat: finish it here -->
+  <div class="overlay" id="boutOv" hidden>
+    <div class="ov-head"><button class="back" id="boutBack" aria-label="Back">‹</button><h2>YOUR FIGHT</h2></div>
+    <div class="bout-ov" id="boutBody"></div>
+  </div>
 
   <!-- someone's challenge link -->
   <div class="overlay invite" id="invite" hidden><div class="inv-body" id="inviteBody"></div></div>
