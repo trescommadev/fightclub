@@ -1323,8 +1323,7 @@ function renderChallenge(){
   if (!S.chal) S.chal = newChallenge();
   const c = S.chal;
   $("#chalBody").innerHTML = `<div class="bout chal">${fightPoster(c, { name: "???", nick: "" })}</div>
-    <p class="chal-sub">Your poster, with an empty corner for your friend. Send the link. When they say yes, you pick a time and a place together.</p>
-    <button class="cta" id="chalSend">🔗 Send challenge link</button>`;
+    <button class="cta" id="chalSend" style="margin-top:14px">🔗 Send challenge link</button>`;
   renderSent();
   $("#chalSend").onclick = async () => {
     $("#chalSend").disabled = true;
