@@ -1,12 +1,14 @@
 import { ImageResponse } from "@vercel/og";
 
-/* A challenge link carries its own data, since the app has no server storage:
-   /vs/<base64url JSON>.<base64url JPEG of the challenger's tinted photo> */
-const unb64u = s => Buffer.from(s, "base64url").toString("utf8");
-function parse(d){
-  const [json, photo] = String(d || "").split(".");
-  const c = JSON.parse(unb64u(json));
-  return { ...c, photo: photo ? "data:image/jpeg;base64," + photo.replace(/-/g, "+").replace(/_/g, "/") : null };
+/* Reads the challenge and the challenger's tinted photo from the database (Upstash REST). */
+const DB = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL, DBT = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+async function get(key){
+  const r = await fetch(DB.replace(/\/$/, "") + "/", { method: "POST", headers: { authorization: `Bearer ${DBT}` }, body: JSON.stringify(["GET", key]) });
+  return (await r.json()).result;
+}
+async function parse(id){
+  const c = JSON.parse(await get("c:" + id)), by = JSON.parse(await get("u:" + c.by)), thumb = await get("thumb:" + c.by);
+  return { n: by.name, t: c.when, p: { n: c.place.name }, photo: thumb ? "data:image/jpeg;base64," + thumb : null };
 }
 const DAYS = ["søndag", "mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag"];
 const MONTHS = ["januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november", "december"];
@@ -34,7 +36,7 @@ async function font(){
 export default async function handler(req, res){
   const url = new URL(req.url, "https://x");
   let c;
-  try { c = parse(url.searchParams.get("d")); } catch { res.statusCode = 400; return res.end("Bad link"); }
+  try { c = await parse(String(url.searchParams.get("id") || "").replace(/[^\w-]/g, "")); } catch { res.statusCode = 400; return res.end("Bad link"); }
   const anton = await font();
   const F = anton ? "Anton" : "sans-serif";
   const name = String(c.n || "").toUpperCase().slice(0, 16);
@@ -55,7 +57,7 @@ export default async function handler(req, res){
       backgroundImage: "linear-gradient(rgba(10,4,3,0), rgba(10,4,3,.92) 55%)" }, [
       h("div", { color: "rgba(255,255,255,.8)", fontSize: 26, letterSpacing: 10, display: "flex" }, "FIGHTCLUB PRESENTS"),
       h("div", { color: "#fff", fontSize: 92, lineHeight: 1, display: "flex", alignItems: "center", marginTop: 6 }, [
-        h("span", {}, name), h("span", { color: "#d7261e", fontSize: 54, margin: "0 22px" }, "VS"), h("span", {}, "???")]),
+        h("span", {}, name), h("span", { color: "#d7261e", fontSize: 54, margin: "0 22px" }, "VS"), h("span", {}, "DIG")]),
       h("div", { color: "#e8b23a", fontSize: 30, marginTop: 10, display: "flex" }, `${when(c.t)} · ${String(c.p?.n || "")}`),
     ]),
   ]);
