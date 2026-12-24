@@ -276,6 +276,7 @@ function paintLimits(){
   const meta = document.getElementById("spMeta");
   if (meta) meta.textContent = `${Math.min(memberCount(), MAX_MEMBERS)}/${MAX_MEMBERS} SPOTS TAKEN · CLOSES 1.1.2027 10:00`;
   const c = $("#closes"); if (c) { c.textContent = "⏳ " + leftText(); c.classList.toggle("hot", CLOSES - Date.now() < 86400000); }
+  const j = $("#joined"); if (j) j.innerHTML = `<b>${Math.min(memberCount(), MAX_MEMBERS)}</b> of ${MAX_MEMBERS} boxers have joined`;
   if ($("#sheetEnd").classList.contains("on")) { const p = leftParts(); $("#endD").textContent = p.d; $("#endH").textContent = pad2(p.h); $("#endM").textContent = pad2(p.m); $("#endS").textContent = pad2(p.s); }
 }
 $("#closes").onclick = () => { openSheet("#sheetEnd"); paintLimits(); };
@@ -697,7 +698,7 @@ function daWhen(t){
   return `${D[d.getDay()]} ${d.getDate()}. ${M[d.getMonth()]} kl. ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 async function shareChallenge(c){
-  const title = `${S.me.name} vil slås`;
+  const title = `${S.me.name} vs dig`;
   const text = `Skal vi slås ${daWhen(c.when)} og ${c.place.name}`;
   if (navigator.share) { try { await navigator.share({ title, text, url: c.url }); return; } catch (e) { if (e.name === "AbortError") return; } }
   $("#shareTitle").textContent = title; $("#shareText").textContent = text; $("#shareUrl").value = c.url;
@@ -719,7 +720,7 @@ function readIncoming(){
   try { return JSON.parse(localStorage.getItem("fc-incoming")); } catch { return null; }
 }
 let incoming = readIncoming();
-if (incoming) document.title = `${incoming.n} vil slås`;
+if (incoming) document.title = `${incoming.n} vs dig`;
 function showIncoming(){
   if (!incoming || !S.me) return false;
   const c = incoming;
@@ -727,7 +728,7 @@ function showIncoming(){
   const guest = { id: "g_" + c.i, name: c.n, nick: c.a, wc: c.w, img: c.ph || null, guest: true };
   const place = { name: c.p.n, lat: c.p.la, lng: c.p.lo };
   $("#inviteBody").innerHTML = `<div class="kicker">YOU'VE BEEN CHALLENGED</div>
-    <h1>${esc(c.n).toUpperCase()}<br><span>VIL SLÅS</span></h1>
+    <h1>${esc(c.n).toUpperCase()}<br><span>VS DIG</span></h1>
     <div class="inv-poster">${poster(guest)}</div>
     <p><b>${esc(c.n)}</b> aka “${esc(c.a)}” · ${CLASSES[c.w] ? CLASSES[c.w].name : ""}<br>${sum(c.t, place)}</p>
     <button class="cta" id="invYes">Accept the fight</button>

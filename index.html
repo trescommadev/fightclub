@@ -204,6 +204,8 @@
   /* ---------- profile ---------- */
   .prof{flex:1;overflow:auto;padding:4px 18px 24px}
   .card .poster .neon,.card .poster .sig{display:none}
+  .joined{margin:10px auto 0;width:max-content;max-width:100%;padding:7px 14px;border-radius:999px;background:rgba(232,178,58,.1);border:1px solid rgba(232,178,58,.35);color:var(--paper-dim);font-size:13px;font-weight:700}
+  .joined b{color:var(--gold)}
   .card.mine{cursor:default;touch-action:auto}
   .prof .preview{width:var(--deckW,354px)!important;height:var(--deckH,520px);aspect-ratio:auto;margin:4px -5px 14px!important;max-width:none}
   .field{margin-top:16px}
@@ -653,8 +655,8 @@
     <button class="on" data-tab="vSwipe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 10V7.5a1.5 1.5 0 0 1 3 0V10M9 9.5V6.5a1.5 1.5 0 0 1 3 0v3M12 9.5V6.8a1.5 1.5 0 0 1 3 0v3M15 9.8V8a1.5 1.5 0 0 1 3 0v6c0 4-2.5 7-6.5 7S6 18.5 6 15v-4.5a1.5 1.5 0 0 1 3 0V12c0 1 .8 1.5 1.8 1.5H13"/></svg>Swipe</button>
     <button data-tab="vChat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>Chat<span class="badge" id="chatBadge" hidden>0</span></button>
     <button data-tab="vFights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2.5" width="16" height="19" rx="1.5"/><path d="M8 7h8M8 17h8M12 10v4"/></svg>Fights<span class="badge" id="badge" hidden>0</span></button>
-    <button data-tab="vChallenge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.6 3.4-5.5 6.5-5.5s5.5 1.9 6.5 5.5M19 7v6M16 10h6"/></svg>Challenge friend</button>
-    <button data-tab="vProfile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Your profile</button>
+    <button data-tab="vChallenge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.6 3.4-5.5 6.5-5.5s5.5 1.9 6.5 5.5M19 7v6M16 10h6"/></svg>Udfordr</button>
+    <button data-tab="vProfile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Profil</button>
   </nav>
 
   <div class="match" id="match"></div>
@@ -711,6 +713,7 @@
     <div class="grab"></div>
     <h3>THIS CLUB<br>SELF-DESTRUCTS</h3>
     <div class="sh-sub">FightClub only exists until <b>1 January 2027 at 10:00</b>.</div>
+    <div class="joined" id="joined"></div>
     <div class="end-count"><div><b id="endD">0</b><small>DAYS</small></div><div><b id="endH">00</b><small>HOURS</small></div><div><b id="endM">00</b><small>MIN</small></div><div><b id="endS">00</b><small>SEC</small></div></div>
     <p class="end-txt">Then the app deletes itself. Every profile, photo, fight and chat is gone for good. No archive, no comeback. Make the fights count.</p>
     <div class="note">
@@ -1008,6 +1011,7 @@ function paintLimits(){
   const meta = document.getElementById("spMeta");
   if (meta) meta.textContent = `${Math.min(memberCount(), MAX_MEMBERS)}/${MAX_MEMBERS} SPOTS TAKEN · CLOSES 1.1.2027 10:00`;
   const c = $("#closes"); if (c) { c.textContent = "⏳ " + leftText(); c.classList.toggle("hot", CLOSES - Date.now() < 86400000); }
+  const j = $("#joined"); if (j) j.innerHTML = `<b>${Math.min(memberCount(), MAX_MEMBERS)}</b> of ${MAX_MEMBERS} boxers have joined`;
   if ($("#sheetEnd").classList.contains("on")) { const p = leftParts(); $("#endD").textContent = p.d; $("#endH").textContent = pad2(p.h); $("#endM").textContent = pad2(p.m); $("#endS").textContent = pad2(p.s); }
 }
 $("#closes").onclick = () => { openSheet("#sheetEnd"); paintLimits(); };
@@ -1429,7 +1433,7 @@ function daWhen(t){
   return `${D[d.getDay()]} ${d.getDate()}. ${M[d.getMonth()]} kl. ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 async function shareChallenge(c){
-  const title = `${S.me.name} vil slås`;
+  const title = `${S.me.name} vs dig`;
   const text = `Skal vi slås ${daWhen(c.when)} og ${c.place.name}`;
   if (navigator.share) { try { await navigator.share({ title, text, url: c.url }); return; } catch (e) { if (e.name === "AbortError") return; } }
   $("#shareTitle").textContent = title; $("#shareText").textContent = text; $("#shareUrl").value = c.url;
@@ -1451,7 +1455,7 @@ function readIncoming(){
   try { return JSON.parse(localStorage.getItem("fc-incoming")); } catch { return null; }
 }
 let incoming = readIncoming();
-if (incoming) document.title = `${incoming.n} vil slås`;
+if (incoming) document.title = `${incoming.n} vs dig`;
 function showIncoming(){
   if (!incoming || !S.me) return false;
   const c = incoming;
@@ -1459,7 +1463,7 @@ function showIncoming(){
   const guest = { id: "g_" + c.i, name: c.n, nick: c.a, wc: c.w, img: c.ph || null, guest: true };
   const place = { name: c.p.n, lat: c.p.la, lng: c.p.lo };
   $("#inviteBody").innerHTML = `<div class="kicker">YOU'VE BEEN CHALLENGED</div>
-    <h1>${esc(c.n).toUpperCase()}<br><span>VIL SLÅS</span></h1>
+    <h1>${esc(c.n).toUpperCase()}<br><span>VS DIG</span></h1>
     <div class="inv-poster">${poster(guest)}</div>
     <p><b>${esc(c.n)}</b> aka “${esc(c.a)}” · ${CLASSES[c.w] ? CLASSES[c.w].name : ""}<br>${sum(c.t, place)}</p>
     <button class="cta" id="invYes">Accept the fight</button>

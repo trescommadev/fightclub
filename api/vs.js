@@ -8,7 +8,7 @@ module.exports = (req, res) => {
   const d = url.searchParams.get("d") || "";
   let c;
   try { c = parse(d); } catch { res.writeHead(302, { location: "/" }); return res.end(); }
-  const title = `${c.n} vil slås`, desc = blurb(c), img = `${url.origin}/og/${d}`;
+  const title = `${c.n} vs dig`, desc = blurb(c), img = `${url.origin}/og/${d}`;
   const html = `<!DOCTYPE html><html lang="da"><head><meta charset="utf-8">
 <title>${esc(title)}</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">

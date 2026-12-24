@@ -204,6 +204,8 @@
   /* ---------- profile ---------- */
   .prof{flex:1;overflow:auto;padding:4px 18px 24px}
   .card .poster .neon,.card .poster .sig{display:none}
+  .joined{margin:10px auto 0;width:max-content;max-width:100%;padding:7px 14px;border-radius:999px;background:rgba(232,178,58,.1);border:1px solid rgba(232,178,58,.35);color:var(--paper-dim);font-size:13px;font-weight:700}
+  .joined b{color:var(--gold)}
   .card.mine{cursor:default;touch-action:auto}
   .prof .preview{width:var(--deckW,354px)!important;height:var(--deckH,520px);aspect-ratio:auto;margin:4px -5px 14px!important;max-width:none}
   .field{margin-top:16px}
@@ -540,8 +542,8 @@
     <button class="on" data-tab="vSwipe">{{FIST_NAV}}Swipe</button>
     <button data-tab="vChat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>Chat<span class="badge" id="chatBadge" hidden>0</span></button>
     <button data-tab="vFights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2.5" width="16" height="19" rx="1.5"/><path d="M8 7h8M8 17h8M12 10v4"/></svg>Fights<span class="badge" id="badge" hidden>0</span></button>
-    <button data-tab="vChallenge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.6 3.4-5.5 6.5-5.5s5.5 1.9 6.5 5.5M19 7v6M16 10h6"/></svg>Challenge friend</button>
-    <button data-tab="vProfile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Your profile</button>
+    <button data-tab="vChallenge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.6 3.4-5.5 6.5-5.5s5.5 1.9 6.5 5.5M19 7v6M16 10h6"/></svg>Udfordr</button>
+    <button data-tab="vProfile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Profil</button>
   </nav>
 
   <div class="match" id="match"></div>
@@ -598,6 +600,7 @@
     <div class="grab"></div>
     <h3>THIS CLUB<br>SELF-DESTRUCTS</h3>
     <div class="sh-sub">FightClub only exists until <b>1 January 2027 at 10:00</b>.</div>
+    <div class="joined" id="joined"></div>
     <div class="end-count"><div><b id="endD">0</b><small>DAYS</small></div><div><b id="endH">00</b><small>HOURS</small></div><div><b id="endM">00</b><small>MIN</small></div><div><b id="endS">00</b><small>SEC</small></div></div>
     <p class="end-txt">Then the app deletes itself. Every profile, photo, fight and chat is gone for good. No archive, no comeback. Make the fights count.</p>
     <div class="note">
