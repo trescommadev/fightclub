@@ -79,7 +79,7 @@ const likesBack = id => hash(id + "→" + (S.me?.name || "")) % 3 !== 0;
    POSTER treatment (cards)
    ========================================================= */
 const PALETTES = ["ember", "crimson", "steel"];
-const palette = r => r.id === "me" ? "crimson" : r.guest ? "steel" : PALETTES[Math.max(0, ROSTER.indexOf(r)) % 3];
+const palette = r => r.id === "me" ? "crimson" : r.guest ? "crimson" : PALETTES[Math.max(0, ROSTER.indexOf(r)) % 3];
 function poster(r, small, typing){
   const n = esc(r.name || "YOU").toUpperCase();
   const fit = small ? Math.min(42, 210 / n.length) : Math.min(110, 470 / Math.max(n.length, 3));
@@ -229,6 +229,7 @@ function startApp(){
   migrate(); save();
   $("#topbar").hidden = false; $("#nav").hidden = false;
   renderDeck(); updateBadge(); paintFilterBtn(); show("vSwipe");
+  setTimeout(showIncoming, 0);
   S.fights.forEach(f => {
     if (f.booked) { if (!f.calThem) scheduleTheirCal(f); }
     else if (f.prop && f.prop.by === "me") scheduleResponse(f);
@@ -395,14 +396,14 @@ function migrate(){
     else f.d = { when: f.when || null, place: f.place || null };
     if (f.booked && !f.chat) f.chat = [{ by: "sys", text: `You both agreed: ${sum(f.when, f.place)}. Say hi.`, t: Date.now() }];
   });
-  S.guests = S.guests || {}; delete S.challenges; delete S.chal;
+  S.challenges = S.challenges || []; S.guests = S.guests || {};
   S.want = S.want || { g: ["f", "m"], wc: [] };
 }
 
 function fightPoster(f, opp){
   const me = S.me, t = opp || byId(f.opp);
   const a = esc(me.name).toUpperCase(), b = esc(t.name).toUpperCase();
-  const booked = isBooked(f);
+  const booked = isBooked(f), chal = f.kind === "challenge";
   const lights = Array.from({ length: 9 }, () => "<i></i>").join("");
   /* Poster billing: FIGHTCLUB PRESENTS / A VS B / date · time · place */
   const head = `<div class="pres">FIGHTCLUB PRESENTS</div>
@@ -415,9 +416,10 @@ function fightPoster(f, opp){
     : f.prop ? `${head}<div class="details">${f.prop.by === "me" ? "Your proposal" : esc(t.name) + "'s proposal"}: ${sum(f.prop.when, f.prop.place)}</div>`
     : `${head}<div class="details">${sum(f.d.when, f.d.place)}</div>${slots}`;
   const corner = booked ? `<span class="tag booked">BOOKED</span>`
+    : chal ? `<span class="tag tba">${f.sentAt ? "CHALLENGE SENT" : "OPEN CHALLENGE"}</span>`
     : `<span class="tag tba">TBA</span>`;
   const right = t.img ? `<div class="fighter r"><img src="${src(t.img)}" alt="" style="filter:url(#fx-${palette(t)}) contrast(1.1)"></div>`
-    : `<div class="fighter r empty"><div class="who"><b>?</b><small>${esc(t.nick || "").toUpperCase()}</small></div></div>`;
+    : `<div class="fighter r empty"><div class="who"><b>?</b><small>${chal ? "YOUR FRIEND" : esc(t.nick || "").toUpperCase()}</small></div></div>`;
   return `<div class="fp">
     <div class="crowd"></div><div class="lights">${lights}</div>
     ${corner}
@@ -450,13 +452,22 @@ function renderFights(){
   $("#cAll").textContent = all.length; $("#cTba").textContent = tba.length; $("#cBooked").textContent = booked.length;
   document.querySelectorAll("#filters button").forEach(b => b.classList.toggle("on", b.dataset.f === filter));
   const list = filter === "tba" ? tba : filter === "booked" ? booked : all;
-  if (!all.length) { $("#fightList").innerHTML = `<div class="nothing">No fights yet.<br>Swipe right on someone. If they say “Fight” too, your poster shows up here.</div>`; return; }
-  if (!list.length) { $("#fightList").innerHTML = `<div class="nothing">${filter === "booked" ? "Nothing booked yet. Agree on a time and a place first." : "Every fight is booked. Nice."}</div>`; return; }
-  $("#fightList").innerHTML = list.map(f => `<div class="bout" data-id="${f.id}">${fightPoster(f)}${footFor(f)}</div>`).join("");
+  const chals = filter === "booked" ? "" : S.challenges.map(c => `<div class="bout chal" data-cid="${c.id}">${fightPoster(c, { name: "???", nick: "" })}
+      <div class="bout-foot"><div class="status">Challenge sent ${new Date(c.sentAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}. Waiting for your friend <span class="dots3"><i></i><i></i><i></i></span></div>
+      <div class="resp two"><button class="ghost" data-act="reshare">🔗 Share link again</button><button class="ghost" data-act="withdraw">Withdraw</button></div></div></div>`).join("");
+  if (!all.length && !chals) { $("#fightList").innerHTML = `<div class="nothing">No fights yet.<br>Swipe right on someone, or challenge a friend.</div>`; return; }
+  if (!list.length && !chals) { $("#fightList").innerHTML = `<div class="nothing">${filter === "booked" ? "Nothing booked yet. Agree on a time and a place first." : "Every fight is booked. Nice."}</div>`; return; }
+  $("#fightList").innerHTML = chals + list.map(f => `<div class="bout" data-id="${f.id}">${fightPoster(f)}${footFor(f)}</div>`).join("");
 }
 $("#fightList").onclick = e => {
   const act = e.target.closest("[data-act]"); if (!act) return;
   const box = act.closest(".bout");
+  if (box.dataset.cid) {
+    const c = S.challenges.find(x => x.id === box.dataset.cid);
+    if (act.dataset.act === "reshare") shareChallenge(c);
+    if (act.dataset.act === "withdraw") { S.challenges = S.challenges.filter(x => x !== c); save(); renderFights(); toast("Challenge withdrawn."); }
+    return;
+  }
   const f = S.fights.find(x => x.id === box.dataset.id), a = act.dataset.act;
   if (a === "time") openTime(f);
   if (a === "place") openPlace(f);
@@ -526,7 +537,7 @@ function scheduleHello(f){
     save(); refresh();
   }, 4000 + Math.random() * 2000);
 }
-function refresh(){ updateBadge(); if ($("#vFights").classList.contains("on")) renderFights(); }
+function refresh(){ updateBadge(); if ($("#vFights").classList.contains("on")) renderFights(); if (!$("#chal").hidden) renderChallenge(); }
 
 /* Who has put the fight in their calendar, shown just above the button. */
 function calLine(f){
@@ -615,6 +626,110 @@ function paintFilterBtn(){ const n = (S.want.g.length < 2 ? 1 : 0) + (S.want.wc.
 
 
 
+/* ---------- challenge a friend ---------- */
+function newChallenge(){ return { id: "c" + Date.now(), kind: "challenge", d: { when: null, place: null } }; }
+function openChallenge(){ S.chal = S.chal && !S.chal.sentAt ? S.chal : newChallenge(); renderChallenge(); $("#chal").hidden = false; }
+function renderChallenge(){
+  const c = S.chal, ready = c.d.when && c.d.place;
+  $("#chalBody").innerHTML = `<div class="bout chal">${fightPoster(c, { name: "???", nick: "" })}</div>
+    <p class="chal-sub">Your poster, with an empty corner for your friend. Pick a time and a place, then send the link.</p>
+    <button class="cta" id="chalSend" ${ready ? "" : "disabled"}>${ready ? "🔗 Send challenge link" : "Add a time and a place first"}</button>`;
+  $("#chalSend").onclick = async () => {
+    $("#chalSend").disabled = true;
+    c.sentAt = Date.now(); c.when = c.d.when; c.place = c.d.place; c.url = await challengeUrl(c);
+    S.challenges.unshift(c); S.chal = null; save();
+    $("#chal").hidden = true; filter = "all"; show("vFights"); shareChallenge(c);
+  };
+}
+$("#chalBody").onclick = e => {
+  const act = e.target.closest("[data-act]"); if (!act) return;
+  if (act.dataset.act === "time") openTime(S.chal);
+  if (act.dataset.act === "place") openPlace(S.chal);
+};
+$("#chalBack").onclick = () => { $("#chal").hidden = true; };
+$("#chalBtn").onclick = openChallenge;
+
+const b64u = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64u = s => decodeURIComponent(escape(atob(s.replace(/-/g, "+").replace(/_/g, "/"))));
+/* The link carries the challenge itself: /vs/<data>.<small tinted photo>. Its preview shows your poster half vs an empty corner. */
+function tintedThumb(src){
+  return new Promise(res => {
+    const img = new Image();
+    img.onload = () => {
+      const W = 96, H = 128, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+      const x = cv.getContext("2d"), s = Math.max(W / img.width, H / img.height);
+      x.drawImage(img, (W - img.width * s) / 2, (H - img.height * s) / 3, img.width * s, img.height * s);
+      const d = x.getImageData(0, 0, W, H), p = d.data;
+      const pal = [[74, 6, 12], [158, 24, 34], [226, 76, 70], [248, 178, 164]];   // crimson duotone, like the poster filter
+      for (let i = 0; i < p.length; i += 4) { const l = (p[i] * .3 + p[i + 1] * .59 + p[i + 2] * .11) / 255, c = pal[Math.min(3, Math.floor(l * 4))]; p[i] = c[0]; p[i + 1] = c[1]; p[i + 2] = c[2]; }
+      x.putImageData(d, 0, 0);
+      res(cv.toDataURL("image/jpeg", .6).split(",")[1].replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""));
+    };
+    img.onerror = () => res("");
+    img.src = src;
+  });
+}
+async function challengeUrl(c){
+  const me = S.me;
+  const data = { i: c.id, n: me.name, a: me.nick, w: me.wc, t: c.when, p: { n: c.place.name, la: +c.place.lat.toFixed(5), lo: +c.place.lng.toFixed(5) } };
+  const ph = me.img ? await tintedThumb(src(me.img)) : "";
+  return location.origin + "/vs/" + b64u(JSON.stringify(data)) + (ph ? "." + ph : "");
+}
+/* "fredag 26. december kl. 19:00" */
+function daWhen(t){
+  const d = new Date(t), D = ["søndag","mandag","tirsdag","onsdag","torsdag","fredag","lørdag"], M = ["januar","februar","marts","april","maj","juni","juli","august","september","oktober","november","december"];
+  return `${D[d.getDay()]} ${d.getDate()}. ${M[d.getMonth()]} kl. ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+async function shareChallenge(c){
+  const title = `${S.me.name} vil slås`;
+  const text = `Skal vi slås ${daWhen(c.when)} og ${c.place.name}`;
+  if (navigator.share) { try { await navigator.share({ title, text, url: c.url }); return; } catch (e) { if (e.name === "AbortError") return; } }
+  $("#shareTitle").textContent = title; $("#shareText").textContent = text; $("#shareUrl").value = c.url;
+  openSheet("#sheetShare");
+}
+$("#shareCopy").onclick = async () => {
+  const v = $("#shareText").textContent + "\n" + $("#shareUrl").value;
+  try { await navigator.clipboard.writeText(v); } catch { $("#shareUrl").select(); document.execCommand("copy"); }
+  toast("Link copied. Paste it to your friend.");
+};
+
+/* Opening someone's challenge link */
+function readIncoming(){
+  const m = location.hash.match(/^#vs=([\w-]+)(?:\.([\w-]+))?/);
+  if (m) {
+    try { const c = JSON.parse(unb64u(m[1])); if (m[2]) c.ph = "data:image/jpeg;base64," + m[2].replace(/-/g, "+").replace(/_/g, "/"); localStorage.setItem("fc-incoming", JSON.stringify(c)); } catch {}
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+  try { return JSON.parse(localStorage.getItem("fc-incoming")); } catch { return null; }
+}
+let incoming = readIncoming();
+if (incoming) document.title = `${incoming.n} vil slås`;
+function showIncoming(){
+  if (!incoming || !S.me) return false;
+  const c = incoming;
+  if (S.challenges.some(x => x.id === c.i)) { localStorage.removeItem("fc-incoming"); incoming = null; toast("That's your own challenge link. Send it to a friend."); return false; }
+  const guest = { id: "g_" + c.i, name: c.n, nick: c.a, wc: c.w, img: c.ph || null, guest: true };
+  const place = { name: c.p.n, lat: c.p.la, lng: c.p.lo };
+  $("#inviteBody").innerHTML = `<div class="kicker">YOU'VE BEEN CHALLENGED</div>
+    <h1>${esc(c.n).toUpperCase()}<br><span>VIL SLÅS</span></h1>
+    <div class="inv-poster">${poster(guest)}</div>
+    <p><b>${esc(c.n)}</b> aka “${esc(c.a)}” · ${CLASSES[c.w] ? CLASSES[c.w].name : ""}<br>${sum(c.t, place)}</p>
+    <button class="cta" id="invYes">Accept the fight</button>
+    <div class="row2"><button class="ghost" id="invNew">Propose new time</button><button class="ghost" id="invNo">Not now</button></div>`;
+  const take = () => {
+    S.guests[guest.id] = guest;
+    let f = S.fights.find(x => x.opp === guest.id);
+    if (!f) { f = { id: "f" + Date.now(), opp: guest.id, d: { when: null, place: null }, matchedAt: Date.now(), prop: { when: c.t, place, by: "them" } }; S.fights.unshift(f); }
+    localStorage.removeItem("fc-incoming"); incoming = null; $("#invite").hidden = true; document.title = "FightClub";
+    return f;
+  };
+  $("#invYes").onclick = () => { const f = take(); filter = "all"; show("vFights"); if (f.prop) book(f, "me"); };
+  $("#invNew").onclick = () => { const f = take(); f.d = { when: c.t, place }; f.prop = null; save(); filter = "all"; show("vFights"); openTime(f); };
+  $("#invNo").onclick = () => { localStorage.removeItem("fc-incoming"); incoming = null; $("#invite").hidden = true; };
+  $("#invite").hidden = false;
+  return true;
+}
+
 /* ---------- liquid glass: time ---------- */
 let editing = null, pickDay = null;
 function openSheet(id){ $("#scrim").classList.add("on"); $(id).classList.add("on"); }
@@ -633,7 +748,7 @@ function openTime(f){
   if (isBooked(f)) return toast("Time and place are locked for this fight.");
   if (f.prop) return toast("A proposal is on the table. Answer it or change it first.");
   editing = f; const base = f.d.when ? new Date(f.d.when) : (() => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(19, 0, 0, 0); return d; })();
-  $("#timeSub").textContent = `vs ${byId(f.opp).name} “${byId(f.opp).nick}”`;
+  $("#timeSub").textContent = f.kind === "challenge" ? "Challenge a friend" : `vs ${byId(f.opp).name} “${byId(f.opp).nick}”`;
   const today = new Date(); today.setHours(0,0,0,0);
   const days = Array.from({ length: 21 }, (_, i) => { const d = new Date(today); d.setDate(d.getDate() + i); return d; });
   pickDay = new Date(base); pickDay.setHours(0,0,0,0);
@@ -740,7 +855,7 @@ function resetAll(){
   localStorage.removeItem(KEY); location.reload();
 }
 document.addEventListener("keydown", e => {
-  if (!$("#ob").hidden || !$("#login").hidden || !$("#chat").hidden || document.querySelector(".sheet.on") || e.target.matches("input")) return;
+  if (!$("#ob").hidden || !$("#login").hidden || !$("#chat").hidden || !$("#chal").hidden || !$("#invite").hidden || document.querySelector(".sheet.on") || e.target.matches("input")) return;
   if ($("#match").classList.contains("on")) { if (e.key === "Escape") $("#match").classList.remove("on"); return; }
   if (!$("#vSwipe").classList.contains("on")) return;
   if (e.key === "ArrowRight") decide(true);

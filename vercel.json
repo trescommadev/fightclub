@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/vs/:data", "destination": "/api/vs?d=:data" },
+    { "source": "/og/:data", "destination": "/api/og?d=:data" }
+  ]
+}
