@@ -168,9 +168,9 @@ function snap(video){
 /* =========================================================
    ONBOARDING
    ========================================================= */
-const STEPS = ["name", "password", "photo", "gender", "weight"];
+const STEPS = ["name", "password", "photo", "weight"];
 let step = 0;
-const draft = { id: "", name: "", img: "", gender: "", kg: 72, wc: 5, nick: "", pw: "" };
+const draft = { id: "", name: "", img: "", kg: 72, wc: 5, nick: "", pw: "" };
 
 async function startOnboarding(){
   if (isOver()) return selfDestruct();
@@ -217,13 +217,6 @@ $("#retake").onclick = () => {
 };
 $("#camRetry").onclick = () => startCam($("#camVideo"), $("#camHint"));
 
-$("#genders").onclick = e => {
-  const b = e.target.closest(".opt"); if (!b) return;
-  draft.gender = b.dataset.g;
-  document.querySelectorAll("#genders .opt").forEach(o => o.classList.toggle("sel", o === b));
-  b.closest(".step").querySelector("[data-next]").disabled = false;
-};
-
 function paintRange(el){ el.style.setProperty("--p", ((el.value - el.min) / (el.max - el.min) * 100) + "%"); }
 function setKg(kg){
   draft.kg = +kg; draft.wc = classFor(draft.kg);
@@ -236,7 +229,7 @@ $("#obDone").onclick = async () => {
   const btn = $("#obDone"); btn.disabled = true; btn.textContent = "Stepping in…";
   try {
     const thumb = await tintedThumb(draft.img);
-    const r = await api("signup", { name: draft.name, nick: draft.nick, pw: $("#inPw").value, g: draft.gender === "woman" ? "f" : "m", kg: draft.kg, img: draft.img, thumb });
+    const r = await api("signup", { name: draft.name, nick: draft.nick, pw: $("#inPw").value, kg: draft.kg, img: draft.img, thumb });
     setToken(r.token); await sync(true);
     $("#ob").hidden = true; paintLimits(); startApp();
     toast(`Welcome to the club, ${draft.nick}.`);

@@ -43,11 +43,11 @@ async function profiles(ids){
 async function signup(b){
   const name = clean(b.name, 16), nick = clean(b.nick, 22), kg = Math.round(+b.kg);
   need(name && nick, "Add your name and your AKA."); need(String(b.pw || "").length >= 4, "Password needs 4 characters or more.");
-  need(kg >= 40 && kg <= 160, "Check your weight."); need(b.g === "f" || b.g === "m", "Pick a gender.");
+  need(kg >= 40 && kg <= 160, "Check your weight.");
   const img = b64img(b.img, 400000), thumb = b64img(b.thumb, 120000);
   need(await cmd("SCARD", "users") < MAX, "The club is full.", 403);
   const id = rid(6), tok = rid(24);
-  const u = { id, name, nick, kg, wc: classFor(kg), g: b.g, v: 1, joined: Date.now() };
+  const u = { id, name, nick, kg, wc: classFor(kg), v: 1, joined: Date.now() };
   await pipe([["SET", "u:" + id, JSON.stringify(u)], ["SET", "pw:" + id, hashPw(b.pw)], ["SET", "img:" + id, img], ["SET", "thumb:" + id, thumb],
     ["SADD", "users", id], ["SET", "tok:" + tok, id], ["INCR", "ver:all"]]);
   return { token: tok };
