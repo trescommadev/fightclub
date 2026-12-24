@@ -582,7 +582,7 @@ function renderChatList(){
       <div class="mid"><b>${esc(t.name)} <span style="color:var(--paper-dim);font-weight:600;font-size:13px">“${esc(t.nick)}”</span></b>
       <small>${line}</small></div>
       ${f.unread ? `<span class="unread">${f.unread}</span>` : ""}</button>`;
-  }).join("") : `<div class="nothing">I får en chat til at trashtalke hinanden</div>`;
+  }).join("") : `<div class="nothing">Når du matcher med nogen får I en chat til at trash talke hinanden</div>`;
 }
 $("#chatList").onclick = e => { const r = e.target.closest(".crow"); if (r) openChat(S.fights.find(f => f.id === r.dataset.id)); };
 $("#chatSend").onclick = sendChat;
