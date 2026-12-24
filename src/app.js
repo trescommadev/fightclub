@@ -334,8 +334,7 @@ function renderDeck(){
   const q = queue(), deck = $("#deck");
   $("#actions").style.visibility = q.length ? "visible" : "hidden";
   if (!q.length) {
-    deck.innerHTML = `<div class="empty"><h2>THAT'S THE<br>WHOLE GYM.</h2><p>You've seen everyone. Go set up your fights.</p>
-      <button class="cta" style="width:auto;padding:14px 26px" onclick="show('vFights')">See my fights</button></div>`;
+    deck.innerHTML = `<div class="empty"><div class="nothing" style="padding:0">Folk du kan slås med vises her</div></div>`;
     return;
   }
   deck.innerHTML = (q[1] ? cardHTML(q[1], true) : "") + cardHTML(q[0], false);
