@@ -1154,7 +1154,7 @@ function fightPoster(f, opp){
     : f.prop ? `${head}<div class="details">${f.prop.by === "me" ? "Your proposal" : esc(t.name) + "'s proposal"}: ${sum(f.prop.when, f.prop.place)}</div>`
     : `${head}<div class="details">${f.d.when || f.d.place ? sum(f.d.when, f.d.place) : "Vælg tid og sted for jeres slåskamp"}</div>${slots}`;
   const corner = booked ? `<span class="tag booked">BOOKED</span>`
-    : chal ? `<span class="tag tba">${f.sentAt ? "CHALLENGE SENT" : "OPEN CHALLENGE"}</span>`
+    : chal ? ""
     : `<span class="tag tba">TBA</span>`;
   const right = t.img ? `<div class="fighter r"><img src="${src(t.img)}" alt="" style="filter:url(#fx-${palette(t)}) contrast(1.1)"></div>`
     : `<div class="fighter r empty"><div class="who"><b>?</b><small>${chal ? "YOUR FRIEND" : esc(t.nick || "").toUpperCase()}</small></div></div>`;
