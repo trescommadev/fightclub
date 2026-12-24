@@ -431,12 +431,12 @@ function fightPoster(f, opp){
   const corner = booked ? `<span class="tag booked">BOOKED</span>`
     : chal ? ""
     : `<span class="tag tba">TBA</span>`;
-  const right = t.img ? `<div class="fighter r"><img src="${src(t.img)}" alt="" style="filter:url(#fx-${palette(t)}) contrast(1.1)"></div>`
+  const right = t.img ? `<div class="fighter r" data-uid="${t.id}"><img src="${src(t.img)}" alt="" style="filter:url(#fx-${palette(t)}) contrast(1.1)"></div>`
     : `<div class="fighter r empty"><div class="who"><b>?</b><small>${chal ? "YOUR FRIEND" : esc(t.nick || "").toUpperCase()}</small></div></div>`;
   return `<div class="fp">
     <div class="crowd"></div><div class="lights">${lights}</div>
     ${corner}
-    <div class="fighter l"><img src="${src(me.img)}" alt="" style="filter:url(#fx-${palette(me)}) contrast(1.1)"></div>
+    <div class="fighter l" data-uid="${me.id}"><img src="${src(me.img)}" alt="" style="filter:url(#fx-${palette(me)}) contrast(1.1)"></div>
     ${right}
     <svg class="bolt" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="60,0 49,40 57,38 41,100" vector-effect="non-scaling-stroke"/></svg>
     <div class="burst"><b>VS</b></div>
@@ -534,11 +534,36 @@ $("#mail").onclick = () => { const m = $("#mail"); m.classList.remove("on"); con
 
 /* ---------- your poster, opened from a chat or the match screen: finish it here ---------- */
 let boutF = null;
-function openCard(r){
-  $("#cardOvBody").innerHTML = cardHTML(r).replace('class="card"', 'class="card mine"');
-  $("#cardOv").hidden = false;
+/* A boxer's card in an overlay. It grows out of what you tapped (the chat avatar or a half of a poster) and shrinks back into it. */
+let cardFrom = null;
+function cardFlip(from){
+  const box = $("#cardOvBody").getBoundingClientRect(), r = from.getBoundingClientRect();
+  const s = Math.max(.12, Math.min(r.width / box.width, r.height / box.height));
+  return `translate(${r.left + r.width / 2 - (box.left + box.width / 2)}px, ${r.top + r.height / 2 - (box.top + box.height / 2)}px) scale(${s})`;
 }
-$("#cardOv").onclick = () => { $("#cardOv").hidden = true; };
+function openCard(r, from){
+  $("#cardOvBody").innerHTML = cardHTML(r).replace('class="card"', 'class="card mine"');
+  const ov = $("#cardOv"); ov.hidden = false; cardFrom = from || null;
+  ov.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "ease-out" });
+  $("#cardOvBody").animate(from ? [{ transform: cardFlip(from), opacity: .4, borderRadius: "40px" }, { transform: "none", opacity: 1, borderRadius: "18px" }]
+    : [{ transform: "scale(.85)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 380, easing: "cubic-bezier(.2,.9,.25,1.15)" });
+
+}
+$("#cardOv").onclick = async () => {
+  const ov = $("#cardOv"); if (ov.dataset.closing) return; ov.dataset.closing = 1;
+  const from = cardFrom && document.body.contains(cardFrom) && cardFrom.offsetParent ? cardFrom : null;
+  const a1 = $("#cardOvBody").animate(from ? [{ transform: "none", opacity: 1 }, { transform: cardFlip(from), opacity: 0 }]
+    : [{ transform: "none", opacity: 1 }, { transform: "scale(.85)", opacity: 0 }], { duration: 260, easing: "ease-in", fill: "forwards" });
+  ov.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: "ease-in", fill: "forwards" });
+  await a1.finished.catch(() => {});
+  ov.hidden = true; delete ov.dataset.closing; ov.getAnimations().forEach(x => x.cancel()); $("#cardOvBody").getAnimations().forEach(x => x.cancel());
+};
+/* Tap a half of a poster (Fights list or the poster overlay) to see that boxer's card. */
+document.addEventListener("click", e => {
+  if (!e.target.closest(".bout .fp") || e.target.closest("[data-act], button, a, .chat-ctx")) return;
+  const h = document.elementsFromPoint(e.clientX, e.clientY).find(x => x.matches(".fighter[data-uid]")); if (!h) return;
+  const r = h.dataset.uid === S.me.id ? S.me : byId(h.dataset.uid); if (r) openCard(r, h);
+});
 function openBout(f){ boutF = f; renderBout(); $("#boutOv").hidden = false; }
 function renderBout(){
   const f = S.fights.find(x => x.id === boutF?.id); if (!f) { $("#boutOv").hidden = true; return; }
@@ -560,7 +585,7 @@ function sysText(m, f){
 function openChat(f){
   chatF = f; f.unread = 0; refresh(); const t = byId(f.opp);
   $("#chatWho").innerHTML = `<button class="ava" id="chatAva" aria-label="Open their boxing card">${poster(t, true)}</button><div><b>${esc(t.name)}</b><small>“${esc(t.nick)}”</small></div>`;
-  $("#chatAva").onclick = () => openCard(t);
+  $("#chatAva").onclick = () => openCard(t, $("#chatAva"));
   renderCtx(); renderChat(); $("#chat").hidden = false;
   if (f.chat.length) api("act", { fid: f.id, act: "read" }, true).catch(() => {});
 }
