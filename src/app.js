@@ -555,13 +555,13 @@ function scheduleTheirCal(f){
 function updateBadge(){ const n = S.fights.filter(needsMe).length; $("#badge").hidden = !n; $("#badge").textContent = n;
   const u = S.fights.reduce((s, f) => s + (f.unread || 0), 0); $("#chatBadge").hidden = !u; $("#chatBadge").textContent = u; }
 
-/* ---------- e-mail notifications (simulated: shown as a mail preview, nothing is sent) ---------- */
+/* ---------- notifications: a banner at the top while the app is open ---------- */
 let mailT;
 function notify(t, body, quiet){
   const subject = `${t.name} aka ${t.nick} vil slås`;
-  if (!(S.me.mail && S.me.email)) return quiet ? null : toast(`${subject}. ${body}`);
+  if (quiet) return;
   const m = $("#mail");
-  m.innerHTML = `<div class="mi">✉️</div><div class="mt"><small>FIGHTCLUB · E-MAIL TO ${esc(S.me.email)}</small><b>${esc(subject)}</b><span>${body}</span></div>`;
+  m.innerHTML = `<div class="mi">🥊</div><div class="mt"><small>FIGHTCLUB</small><b>${esc(subject)}</b><span>${body}</span></div>`;
   m.classList.add("on"); clearTimeout(mailT); mailT = setTimeout(() => m.classList.remove("on"), 5200);
 }
 $("#mail").onclick = () => $("#mail").classList.remove("on");
@@ -848,7 +848,6 @@ function renderProfile(){
   const me = S.me;
   $("#profPreview").innerHTML = cardHTML(me).replace('class="card"', 'class="card mine"');
   $("#pName").value = me.name; $("#pAka").value = me.nick;
-  $("#pEmail").value = me.email || ""; $("#pMail").checked = !!me.mail;
   $("#pKg").value = me.kg; paintRange($("#pKg")); $("#pKgNum").textContent = me.kg; $("#pWc").textContent = CLASSES[me.wc].name.toUpperCase();
 }
 let savedT;
@@ -857,8 +856,6 @@ $("#pName").onchange = e => { if (e.target.value.trim()) { S.me.name = e.target.
 $("#pAka").onchange = e => { if (e.target.value.trim()) { S.me.nick = e.target.value.trim(); profileSaved(); } };
 $("#pKg").oninput = e => { S.me.kg = +e.target.value; S.me.wc = classFor(S.me.kg); paintRange(e.target); $("#pKgNum").textContent = S.me.kg; $("#pWc").textContent = CLASSES[S.me.wc].name.toUpperCase(); };
 $("#pKg").onchange = profileSaved;
-$("#pEmail").onchange = e => { const v = e.target.value.trim(); if (v && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) return toast("That doesn't look like an e-mail address."); S.me.email = v; if (v && !S.me.mail) S.me.mail = true; profileSaved(); };
-$("#pMail").onchange = e => { if (e.target.checked && !S.me.email) { e.target.checked = false; $("#pEmail").focus(); return toast("Add your e-mail first."); } S.me.mail = e.target.checked; profileSaved(); };
 $("#profPhoto").onclick = async () => { openSheet("#sheetCam"); await startCam($("#camVideo2"), $("#camHint2")); };
 $("#shutter2").onclick = () => { const d = snap($("#camVideo2")); if (d) { S.me.img = d; closeSheets(); profileSaved(); toast("New fight face saved."); } };
 $("#camCancel").onclick = closeSheets;

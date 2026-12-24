@@ -258,7 +258,7 @@
   .day{flex:0 0 58px;scroll-snap-align:start;border-radius:18px;padding:8px 0;text-align:center;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18)}
   .day small{display:block;font-size:10px;font-weight:800;letter-spacing:1px;opacity:.75}
   .day b{display:block;font-family:var(--display);font-size:28px;line-height:1;font-weight:400}
-  .day.sel{background:rgba(255,255,255,.92);color:#1a1212;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+  .day.sel{background:#f6f1ea;color:#1a1212;box-shadow:0 6px 20px rgba(0,0,0,.3)}
   .wheels{position:relative;display:flex;justify-content:center;gap:4px;height:180px;margin:4px 0 14px;border-radius:22px;background:rgba(0,0,0,.18)}
   .wheels::before{content:"";position:absolute;left:12px;right:12px;top:72px;height:36px;border-radius:12px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.25);pointer-events:none}
   .wheels .colon{font-family:var(--display);font-size:30px;align-self:center;opacity:.8}
@@ -376,9 +376,9 @@
   .end-count b{display:block;font-family:var(--display);font-size:36px;line-height:1;font-weight:400;font-variant-numeric:tabular-nums}
   .end-count small{font-size:9.5px;letter-spacing:1.5px;font-weight:800;opacity:.7}
   .end-txt{font-size:13.5px;line-height:1.45;text-align:center;opacity:.9;margin:0 4px 12px}
-  .note{border-radius:18px;padding:14px 16px;margin-bottom:12px;background:rgba(255,255,255,.92);color:#1a1212;transform:rotate(-1deg);box-shadow:0 8px 24px rgba(0,0,0,.35)}
+  .note{border-radius:18px;padding:14px 16px;margin-bottom:12px;background:#f6f1ea;color:#1a1212;transform:rotate(-1deg);box-shadow:0 8px 24px rgba(0,0,0,.35)}
   .note small{display:block;font-size:10px;letter-spacing:2px;font-weight:800;color:var(--red);margin-bottom:6px}
-  .note-txt{font-family:"Snell Roundhand","Brush Script MT","Segoe Script",cursive;font-size:21px;line-height:1.3}
+  .note-txt{font-family:var(--body);font-size:19px;font-weight:600;line-height:1.4;font-style:italic}
   .note-sig{display:block;text-align:right;font-family:"Snell Roundhand","Brush Script MT","Segoe Script",cursive;font-size:18px;margin-top:4px}
   .resp{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:8px}
   .resp.two{grid-template-columns:1.4fr 1fr}
@@ -639,9 +639,6 @@
         <div class="field"><label>WEIGHT · <span id="pWc"></span></label>
           <div class="kg" style="font-size:56px;margin-top:6px"><span id="pKgNum"></span><small style="font-size:22px"> kg</small></div>
           <input type="range" id="pKg" min="45" max="120" style="margin:14px 0 4px"></div>
-        <div class="field"><label>E-MAIL NOTIFICATIONS</label>
-          <input type="email" id="pEmail" placeholder="you@example.com" autocomplete="email">
-          <label class="switch"><input type="checkbox" id="pMail"><span></span>Mail me when someone vil slås</label></div>
         <div class="saved" id="saved"></div>
         <button class="ghost" id="logout" style="margin-top:18px">Log out</button>
         <button class="reset" onclick="resetAll()">Reset prototype (start onboarding again)</button>
@@ -1290,13 +1287,13 @@ function scheduleTheirCal(f){
 function updateBadge(){ const n = S.fights.filter(needsMe).length; $("#badge").hidden = !n; $("#badge").textContent = n;
   const u = S.fights.reduce((s, f) => s + (f.unread || 0), 0); $("#chatBadge").hidden = !u; $("#chatBadge").textContent = u; }
 
-/* ---------- e-mail notifications (simulated: shown as a mail preview, nothing is sent) ---------- */
+/* ---------- notifications: a banner at the top while the app is open ---------- */
 let mailT;
 function notify(t, body, quiet){
   const subject = `${t.name} aka ${t.nick} vil slås`;
-  if (!(S.me.mail && S.me.email)) return quiet ? null : toast(`${subject}. ${body}`);
+  if (quiet) return;
   const m = $("#mail");
-  m.innerHTML = `<div class="mi">✉️</div><div class="mt"><small>FIGHTCLUB · E-MAIL TO ${esc(S.me.email)}</small><b>${esc(subject)}</b><span>${body}</span></div>`;
+  m.innerHTML = `<div class="mi">🥊</div><div class="mt"><small>FIGHTCLUB</small><b>${esc(subject)}</b><span>${body}</span></div>`;
   m.classList.add("on"); clearTimeout(mailT); mailT = setTimeout(() => m.classList.remove("on"), 5200);
 }
 $("#mail").onclick = () => $("#mail").classList.remove("on");
@@ -1583,7 +1580,6 @@ function renderProfile(){
   const me = S.me;
   $("#profPreview").innerHTML = cardHTML(me).replace('class="card"', 'class="card mine"');
   $("#pName").value = me.name; $("#pAka").value = me.nick;
-  $("#pEmail").value = me.email || ""; $("#pMail").checked = !!me.mail;
   $("#pKg").value = me.kg; paintRange($("#pKg")); $("#pKgNum").textContent = me.kg; $("#pWc").textContent = CLASSES[me.wc].name.toUpperCase();
 }
 let savedT;
@@ -1592,8 +1588,6 @@ $("#pName").onchange = e => { if (e.target.value.trim()) { S.me.name = e.target.
 $("#pAka").onchange = e => { if (e.target.value.trim()) { S.me.nick = e.target.value.trim(); profileSaved(); } };
 $("#pKg").oninput = e => { S.me.kg = +e.target.value; S.me.wc = classFor(S.me.kg); paintRange(e.target); $("#pKgNum").textContent = S.me.kg; $("#pWc").textContent = CLASSES[S.me.wc].name.toUpperCase(); };
 $("#pKg").onchange = profileSaved;
-$("#pEmail").onchange = e => { const v = e.target.value.trim(); if (v && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) return toast("That doesn't look like an e-mail address."); S.me.email = v; if (v && !S.me.mail) S.me.mail = true; profileSaved(); };
-$("#pMail").onchange = e => { if (e.target.checked && !S.me.email) { e.target.checked = false; $("#pEmail").focus(); return toast("Add your e-mail first."); } S.me.mail = e.target.checked; profileSaved(); };
 $("#profPhoto").onclick = async () => { openSheet("#sheetCam"); await startCam($("#camVideo2"), $("#camHint2")); };
 $("#shutter2").onclick = () => { const d = snap($("#camVideo2")); if (d) { S.me.img = d; closeSheets(); profileSaved(); toast("New fight face saved."); } };
 $("#camCancel").onclick = closeSheets;
